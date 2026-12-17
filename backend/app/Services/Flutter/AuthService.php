@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Services\Flutter;
+
+use App\DTOs\Flutter\UserDTO;
+use App\Enums\UserRole;
+use App\Exceptions\ApiException;
+use App\Models\User;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class AuthService
+{
+    public function signup(array $data): array
+    {
+        $phone = trim((string) $data['phone']);
+
+        if (User::where('phone', $phone)->exists()) {
+            throw new ApiException('Phone number already exists', 422, [
+                'phone' => ['Phone number already exists'],
+            ]);
+        }
+
+        try {
+            return DB::transaction(function () use ($data, $phone) {
+                $user = User::create([
+                    'name' => trim((string) $data['name']),
+                    'phone' => $phone,
+                    'password' => Hash::make((string) $data['password']),
+                    'role' => UserRole::User,
+                ]);
+
+                return $this->buildAuthResult($user);
+            });
+        } catch (QueryException $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new ApiException('Phone number already exists', 422, [
+                    'phone' => ['Phone number already exists'],
+                ]);
+            }
+
+            throw $e;
+        }
+    }
+
+    public function login(array $data): array
+    {
+        $phone = trim((string) $data['phone']);
+        $user = User::where('phone', $phone)->first();
+
+        if (!$user || !Hash::check((string) $data['password'], $user->password)) {
+            throw new ApiException('Invalid phone or password', 401);
+        }
+
+        return $this->buildAuthResult($user);
+    }
+
+    public function logout(?string $jti): void
+    {
+        if ($jti) {
+            (new JwtService())->revokeToken($jti);
+        }
+    }
+
+    private function buildAuthResult(User $user): array
+    {
+        $tokenData = (new JwtService())->issueToken($user);
+
+        return [
+            'token' => $tokenData['token'],
+            'token_type' => $tokenData['token_type'],
+            'expires_in' => $tokenData['expires_in'],
+            'user' => UserDTO::fromModel($user)->toArray(),
+        ];
+    }
+
+    private function isUniqueViolation(QueryException $e): bool
+    {
+        $message = strtolower($e->getMessage());
+
+        return str_contains($message, 'unique')
+            || str_contains($message, 'duplicate')
+            || (string) $e->getCode() === '23000';
+    }
+}

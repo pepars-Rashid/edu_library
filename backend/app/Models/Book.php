@@ -62,7 +62,6 @@ class Book extends Model
     public function favoritedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'favorite_books')
-                    ->withPivot('review')
                     ->withTimestamps();
     }
 }

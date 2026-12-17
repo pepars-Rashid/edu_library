@@ -1,5 +1,10 @@
 <?php
 
+use App\Http\Controllers\Api\Flutter\AuthController;
+use App\Http\Controllers\Api\Flutter\BookController;
+use App\Http\Controllers\Api\Flutter\CategoryController;
+use App\Http\Controllers\Api\Flutter\FavoriteController;
+use App\Http\Controllers\Api\Flutter\OrderController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -9,6 +14,34 @@ Route::get('/user', function (Request $request) {
 
 Route::get('/hello', function () {
     return response()->json([
-        'message' => 'Hello from Laravel!'
+        'message' => 'Hello from Laravel!',
     ]);
+});
+
+Route::prefix('flutter')->group(function () {
+    // Public auth
+    Route::post('/signup', [AuthController::class, 'signup']);
+    Route::post('/login', [AuthController::class, 'login']);
+
+    // Public catalog
+    Route::get('/main', [BookController::class, 'main']);
+    Route::get('/categories', [CategoryController::class, 'index']);
+    Route::get('/search', [BookController::class, 'search']);
+    Route::get('/details', [BookController::class, 'details']);
+
+    // Protected routes (JWT)
+    Route::middleware('jwt.auth')->group(function () {
+        Route::post('/logout', [AuthController::class, 'logout']);
+
+        Route::get('/favorite', [FavoriteController::class, 'index']);
+        Route::post('/favorite/add', [FavoriteController::class, 'add']);
+        Route::post('/favorite/delete', [FavoriteController::class, 'remove']);
+
+        Route::get('/order', [OrderController::class, 'index']);
+        Route::get('/order/read', [OrderController::class, 'read']);
+        Route::post('/order/add', [OrderController::class, 'add']);
+        Route::post('/order/update', [OrderController::class, 'update']);
+        Route::post('/order/items/add', [OrderController::class, 'update']);
+        Route::post('/order/cancel', [OrderController::class, 'cancel']);
+    });
 });
