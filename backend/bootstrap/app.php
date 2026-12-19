@@ -41,7 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $payload['errors'] = $e->errors;
             }
 
-            return response()->json($payload, $e->status);
+            return response()->json($payload, $e->status, [], JSON_UNESCAPED_UNICODE);
         });
 
         $exceptions->render(function (ValidationException $e, Request $request) {
@@ -53,7 +53,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 'success' => false,
                 'message' => $e->getMessage(),
                 'errors' => $e->errors(),
-            ], 422);
+            ], 422, [], JSON_UNESCAPED_UNICODE);
         });
 
         $exceptions->render(function (QueryException $e, Request $request) {
@@ -70,7 +70,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json([
                     'success' => false,
                     'message' => 'Database constraint violation',
-                ], 409);
+                ], 409, [], JSON_UNESCAPED_UNICODE);
             }
 
             report($e);
@@ -78,7 +78,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json([
                 'success' => false,
                 'message' => 'Database error',
-            ], 500);
+            ], 500, [], JSON_UNESCAPED_UNICODE);
         });
 
         $exceptions->render(function (Throwable $e, Request $request) {
@@ -98,6 +98,6 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json([
                 'success' => false,
                 'message' => 'Server error',
-            ], 500);
+            ], 500, [], JSON_UNESCAPED_UNICODE);
         });
     })->create();

@@ -71,7 +71,7 @@ class FlutterHelper
             $payload['message'] = $message;
         }
 
-        return response()->json(array_merge($payload, $data), $status);
+        return response()->json(array_merge($payload, $data), $status, [], JSON_UNESCAPED_UNICODE);
     }
 
     public static function error(string $message, int $status = 400, array $errors = []): JsonResponse
@@ -82,6 +82,6 @@ class FlutterHelper
             $payload['errors'] = $errors;
         }
 
-        return response()->json($payload, $status);
+        return response()->json($payload, $status, [], JSON_UNESCAPED_UNICODE);
     }
 }
