@@ -1,7 +1,6 @@
 @baseUrl = http://127.0.0.1:8000/api/flutter
 @lang = ar
-@token = eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJlZHUtbGlicmFyeSIsInN1YiI6IjEiLCJ1c2VyX2lkIjoxLCJuYW1lIjoiQWhtYWQiLCJyb2xlIjoxLCJwaG9uZSI6IjA5MTIzNDU2NzgiLCJqdGkiOiI1NGU4MTc5Yi0wOWI4LTRlMWMtOWE1NC1lZGQ4NWY3MGJkMTciLCJpYXQiOjE3OTc1MTA0OTQsIm5iZiI6MTc5NzUxMDQ5NCwiZXhwIjoxNzk4MTE1Mjk0fQ.8jIxejGuxkofLpf2kDpRzzsO3BRhoNw5jBCc7zaktyU
-@bookId = 10
+@token = 17|Sr7mr0WZOMYVyrm7U5Jh52XAkeOZwqhjlVlXsyjz12580acc
 @bookCopyId = 1
 @categoryId = 1
 @orderId = 1
@@ -19,7 +18,7 @@ Content-Type: application/json
 
 {
   "name": "Ahmad",
-  "phone": "0912345678",
+  "phone": "0912365365",
   "password": "password123"
 }
 
@@ -31,7 +30,7 @@ Content-Type: application/json
 
 {
   "name": "Ahmad 2",
-  "phone": "0912345678",
+  "phone": "0912345677",
   "password": "password123"
 }
 
@@ -42,7 +41,7 @@ Accept-Language: {{lang}}
 Content-Type: application/json
 
 {
-  "phone": "0912345678",
+  "phone": "0912365365",
   "password": "password123"
 }
 
@@ -73,7 +72,7 @@ Accept: application/json
 Accept-Language: {{lang}}
 
 ### 5a. Search - بحث باسم الكتاب
-GET {{baseUrl}}/search?query=book
+GET {{baseUrl}}/search?query=
 Accept: application/json
 Accept-Language: {{lang}}
 

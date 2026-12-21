@@ -12,13 +12,15 @@ use Illuminate\Support\Facades\Hash;
 
 class AuthService
 {
+    private const TOKEN_TTL_DAYS = 7;
+
     public function signup(array $data): array
     {
-        $phone = trim((string) $data['phone']);
+        $phone = (string) $data['phone'];
 
         if (User::where('phone', $phone)->exists()) {
             throw new ApiException('Phone number already exists', 422, [
-                'phone' => ['Phone number already exists'],
+                'phone' => ['Phone number is already registered.'],
             ]);
         }
 
@@ -36,7 +38,7 @@ class AuthService
         } catch (QueryException $e) {
             if ($this->isUniqueViolation($e)) {
                 throw new ApiException('Phone number already exists', 422, [
-                    'phone' => ['Phone number already exists'],
+                    'phone' => ['Phone number is already registered.'],
                 ]);
             }
 
@@ -46,7 +48,7 @@ class AuthService
 
     public function login(array $data): array
     {
-        $phone = trim((string) $data['phone']);
+        $phone = (string) $data['phone'];
         $user = User::where('phone', $phone)->first();
 
         if (!$user || !Hash::check((string) $data['password'], $user->password)) {
@@ -56,21 +58,23 @@ class AuthService
         return $this->buildAuthResult($user);
     }
 
-    public function logout(?string $jti): void
+    public function logout(User $user): void
     {
-        if ($jti) {
-            (new JwtService())->revokeToken($jti);
-        }
+        $user->currentAccessToken()?->delete();
     }
 
     private function buildAuthResult(User $user): array
     {
-        $tokenData = (new JwtService())->issueToken($user);
+        $newToken = $user->createToken(
+            'flutter',
+            ['*'],
+            now()->addDays(self::TOKEN_TTL_DAYS)
+        );
 
         return [
-            'token' => $tokenData['token'],
-            'token_type' => $tokenData['token_type'],
-            'expires_in' => $tokenData['expires_in'],
+            'token' => $newToken->plainTextToken,
+            'token_type' => 'Bearer',
+            'expires_in' => self::TOKEN_TTL_DAYS * 24 * 60 * 60,
             'user' => UserDTO::fromModel($user)->toArray(),
         ];
     }

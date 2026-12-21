@@ -14,12 +14,9 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
-            'phone' => ['required', 'string', 'max:10', 'unique:users,phone'],
+            'phone' => FlutterHelper::phoneRules(true),
             'password' => ['required', 'string', 'min:6'],
-        ], [
-            'phone.unique' => 'Phone number already exists',
-            'phone.max' => 'Phone number must not exceed 10 characters',
-        ]);
+        ], FlutterHelper::phoneMessages());
 
         $result = (new AuthService())->signup($validated);
 
@@ -29,9 +26,9 @@ class AuthController extends Controller
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'phone' => ['required', 'string'],
+            'phone' => FlutterHelper::phoneRules(),
             'password' => ['required', 'string'],
-        ]);
+        ], FlutterHelper::phoneMessages());
 
         $result = (new AuthService())->login($validated);
 
@@ -40,8 +37,7 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        $jti = $request->attributes->get('auth_jti');
-        (new AuthService())->logout($jti !== null ? (string) $jti : null);
+        (new AuthService())->logout($request->user());
 
         return FlutterHelper::success([], 'Logged out successfully');
     }

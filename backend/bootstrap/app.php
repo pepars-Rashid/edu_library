@@ -1,7 +1,7 @@
 <?php
 
 use App\Exceptions\ApiException;
-use App\Http\Middleware\JwtAuthenticate;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,14 +18,24 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias([
-            'jwt.auth' => JwtAuthenticate::class,
-        ]);
+        // Never redirect guests to a login page; API requests should get a JSON 401.
+        $middleware->redirectGuestsTo(fn () => null);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->render(function (AuthenticationException $e, Request $request) {
+            if (!$request->is('api/*') && !$request->expectsJson()) {
+                return null;
+            }
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthenticated',
+            ], 401, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        });
 
         $exceptions->render(function (ApiException $e, Request $request) {
             if (!$request->is('api/*') && !$request->expectsJson()) {
@@ -41,7 +51,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 $payload['errors'] = $e->errors;
             }
 
-            return response()->json($payload, $e->status, [], JSON_UNESCAPED_UNICODE);
+            return response()->json($payload, $e->status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         });
 
         $exceptions->render(function (ValidationException $e, Request $request) {
@@ -53,7 +63,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 'success' => false,
                 'message' => $e->getMessage(),
                 'errors' => $e->errors(),
-            ], 422, [], JSON_UNESCAPED_UNICODE);
+            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         });
 
         $exceptions->render(function (QueryException $e, Request $request) {
@@ -70,7 +80,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return response()->json([
                     'success' => false,
                     'message' => 'Database constraint violation',
-                ], 409, [], JSON_UNESCAPED_UNICODE);
+                ], 409, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
             }
 
             report($e);
@@ -78,7 +88,7 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json([
                 'success' => false,
                 'message' => 'Database error',
-            ], 500, [], JSON_UNESCAPED_UNICODE);
+            ], 500, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         });
 
         $exceptions->render(function (Throwable $e, Request $request) {
@@ -98,6 +108,6 @@ return Application::configure(basePath: dirname(__DIR__))
             return response()->json([
                 'success' => false,
                 'message' => 'Server error',
-            ], 500, [], JSON_UNESCAPED_UNICODE);
+            ], 500, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         });
     })->create();

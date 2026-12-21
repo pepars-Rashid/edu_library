@@ -15,7 +15,7 @@ Route::get('/user', function (Request $request) {
 Route::get('/hello', function () {
     return response()->json([
         'message' => 'Hello from Laravel!',
-    ]);
+    ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 });
 
 Route::prefix('flutter')->group(function () {
@@ -29,8 +29,8 @@ Route::prefix('flutter')->group(function () {
     Route::get('/search', [BookController::class, 'search']);
     Route::get('/details', [BookController::class, 'details']);
 
-    // Protected routes (JWT)
-    Route::middleware('jwt.auth')->group(function () {
+    // Protected routes (Sanctum)
+    Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', [AuthController::class, 'logout']);
 
         Route::get('/favorite', [FavoriteController::class, 'index']);
