@@ -45,3 +45,31 @@ Route::prefix('flutter')->group(function () {
         Route::post('/order/cancel', [OrderController::class, 'cancel']);
     });
 });
+
+// Dashboard API - admin only
+Route::prefix('dashboard')->group(function () {
+    // Books
+    Route::get('/books/read', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'read']);
+    Route::post('/books/write', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'write']);
+    Route::put('/books/update', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'update']);
+    Route::post('/books/delete', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'delete']);
+
+    // Orders
+    Route::get('/orders/read', [\App\Http\Controllers\Api\Dashboard\OrderController::class, 'read']);
+    Route::put('/orders/update', [\App\Http\Controllers\Api\Dashboard\OrderController::class, 'update']);
+
+    // Categories
+    Route::get('/categories/read', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'read']);
+    Route::post('/categories/write', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'write']);
+    Route::put('/categories/update', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'update']);
+    Route::post('/categories/delete', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'delete']);
+
+    // Users (admin only)
+    Route::get('/users/read', [\App\Http\Controllers\Api\Dashboard\UserController::class, 'read']);
+
+    // Authors
+    Route::get('/authors/read', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'read']);
+    Route::post('/authors/write', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'write']);
+    Route::put('/authors/update', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'update']);
+    Route::post('/authors/delete', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'delete']);
+});
