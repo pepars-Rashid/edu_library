@@ -21,6 +21,8 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        $this->call(AdminSeeder::class);
+
         User::firstOrCreate(
             ['phone' => '0900000000'],
             [

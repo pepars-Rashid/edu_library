@@ -1,0 +1,561 @@
+@baseUrl = http://127.0.0.1:8000/api
+@dashboardUrl = {{baseUrl}}/dashboard
+@authUrl = {{baseUrl}}/flutter
+@lang = ar
+
+@adminPhone = 0900000001
+@adminPassword = password
+@userPhone = 0900000000
+@userPassword = password
+
+# Paste the tokens returned by the Login requests below
+@adminToken = paste-admin-token-here
+@userToken = paste-user-token-here
+
+# Adjust these IDs after creating new records if needed
+@bookId = 1
+@bookCopyId = 1
+@orderId = 1
+@categoryId = 1
+@authorId = 1
+@newBookId = 11
+@newCategoryId = 6
+@newAuthorId = 9
+@newCopyId = 24
+
+###############################################################################
+# 1) AUTH - get tokens
+# Admin is created by AdminSeeder: php artisan db:seed --class=AdminSeeder
+###############################################################################
+
+### Login as admin (role = 2) -> copy token into @adminToken
+# @name adminLogin
+POST {{authUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### Login as normal user (role = 1) -> copy token into @userToken
+# @name userLogin
+POST {{authUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
+}
+
+### Signup normal user (must always create role = 1, never admin)
+POST {{authUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Dashboard Test User",
+  "phone": "0912345678",
+  "password": "password123"
+}
+
+###############################################################################
+# 2) AUTH / AUTHORIZATION CHECKS
+###############################################################################
+
+### Unauthenticated books/read -> 401 {"success":false,"message":"Unauthenticated"}
+GET {{dashboardUrl}}/books/read
+Accept: application/json
+
+### Normal user books/read -> 403 {"success":false,"message":"Forbidden: Admin access required"}
+GET {{dashboardUrl}}/books/read
+Accept: application/json
+Authorization: Bearer {{userToken}}
+
+### Normal user users/read -> 403
+GET {{dashboardUrl}}/users/read
+Accept: application/json
+Authorization: Bearer {{userToken}}
+
+###############################################################################
+# 3) BOOKS
+###############################################################################
+
+### Books read - all books (active + inactive), bilingual fields + copy counts
+GET {{dashboardUrl}}/books/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Books read - search
+GET {{dashboardUrl}}/books/read?search=Alley
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Books read - active only
+GET {{dashboardUrl}}/books/read?is_active=1
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Books read - inactive only
+GET {{dashboardUrl}}/books/read?is_active=0
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Books write - creates book + 2 copies, returns bilingual fields -> 201
+# @name bookWrite
+POST {{dashboardUrl}}/books/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "كتاب اختبار",
+  "name_en": "Dashboard Test Book",
+  "description_ar": "وصف عربي لكتاب الاختبار",
+  "description_en": "English description for dashboard test book",
+  "price": 25.5,
+  "author_id": {{authorId}},
+  "category_id": {{categoryId}},
+  "is_active": true,
+  "copies_count": 2
+}
+
+### Books write - omitted copies_count defaults to 1 copy -> 201
+POST {{dashboardUrl}}/books/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "كتاب بدون عدد نسخ",
+  "name_en": "Book With Default Copy",
+  "description_ar": "وصف",
+  "description_en": "Description",
+  "price": 10,
+  "author_id": {{authorId}},
+  "category_id": {{categoryId}}
+}
+
+### Books write - copies_count = 0 allowed -> 201
+POST {{dashboardUrl}}/books/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "كتاب بدون نسخ",
+  "name_en": "Book With Zero Copies",
+  "description_ar": "وصف",
+  "description_en": "Description",
+  "price": 10,
+  "author_id": {{authorId}},
+  "category_id": {{categoryId}},
+  "copies_count": 0
+}
+
+### Books write - validation error: missing required description_en -> 422
+POST {{dashboardUrl}}/books/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "كتاب",
+  "name_en": "Book",
+  "description_ar": "وصف",
+  "price": 10,
+  "author_id": {{authorId}},
+  "category_id": {{categoryId}}
+}
+
+### Books write - validation error: description_ar > 1000 chars -> 422
+POST {{dashboardUrl}}/books/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "كتاب",
+  "name_en": "Book",
+  "description_ar": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "description_en": "Description",
+  "price": 10,
+  "author_id": {{authorId}},
+  "category_id": {{categoryId}}
+}
+
+### Books update - rename + deactivate (check copy into @newBookId) -> 200
+PUT {{dashboardUrl}}/books/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": {{newBookId}},
+  "name_en": "Dashboard Test Book Updated",
+  "is_active": false
+}
+
+### Books read - inactive books should include updated book
+GET {{dashboardUrl}}/books/read?is_active=0
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Books update - missing book -> 422
+PUT {{dashboardUrl}}/books/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": 999999,
+  "name_en": "Nope"
+}
+
+### Books delete - book with borrowing history -> 409 clear message
+POST {{dashboardUrl}}/books/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": {{bookId}}
+}
+
+### Books delete - new book without borrowing history -> 200
+POST {{dashboardUrl}}/books/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": {{newBookId}}
+}
+
+###############################################################################
+# 4) BOOK COPIES
+###############################################################################
+
+### Copies read - list copies for a book with is_available
+GET {{dashboardUrl}}/copies/read?book_id={{bookId}}
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Copies read - missing book_id -> 422
+GET {{dashboardUrl}}/copies/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Copies write - add 2 copies (use book_id = 2 so copies do not collide) -> 201
+# @name copyWrite
+POST {{dashboardUrl}}/copies/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": 2,
+  "count": 2,
+  "acquired_date": "2026-01-15"
+}
+
+### Copies write - count = 0 -> 422
+POST {{dashboardUrl}}/copies/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": 2,
+  "count": 0
+}
+
+### Copies delete - copy with borrowing history -> 409
+POST {{dashboardUrl}}/copies/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "copy_id": {{bookCopyId}}
+}
+
+### Copies delete - new copy without history -> 200
+POST {{dashboardUrl}}/copies/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "copy_id": {{newCopyId}}
+}
+
+###############################################################################
+# 5) ORDERS
+# Status values: 1=Preparing, 2=Received, 3=Completed, 4=Cancelled
+# Names are case-insensitive: preparing, received, completed, cancelled
+###############################################################################
+
+### Orders read - all users' orders with user info
+GET {{dashboardUrl}}/orders/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Orders read - filter by numeric status
+GET {{dashboardUrl}}/orders/read?status=1
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Orders read - filter by enum name
+GET {{dashboardUrl}}/orders/read?status=preparing
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Orders read - case-insensitive enum name
+GET {{dashboardUrl}}/orders/read?status=RECEIVED
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Orders read - invalid status -> 422 success:false
+GET {{dashboardUrl}}/orders/read?status=bogus
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Orders update - valid numeric status -> 200
+PUT {{dashboardUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 2
+}
+
+### Orders update - valid enum name -> 200
+PUT {{dashboardUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": "completed"
+}
+
+### Orders update - invalid status -> 422 success:false
+PUT {{dashboardUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": "bogus"
+}
+
+### Orders update - removed/non-existent status "returned" -> 422 success:false
+PUT {{dashboardUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": "returned"
+}
+
+### Orders update - missing order -> 422
+PUT {{dashboardUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": 999999,
+  "status": 2
+}
+
+###############################################################################
+# 6) CATEGORIES
+###############################################################################
+
+### Categories read - English sort
+GET {{dashboardUrl}}/categories/read?locale=en
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Categories write - active category -> 201
+# @name categoryWrite
+POST {{dashboardUrl}}/categories/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "تصنيف اختبار",
+  "name_en": "Test Category",
+  "is_active": true
+}
+
+### Categories write - inactive category -> 201
+POST {{dashboardUrl}}/categories/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "تصنيف مخفي",
+  "name_en": "Hidden Category",
+  "is_active": false
+}
+
+### Categories write - name > 20 chars -> 422
+POST {{dashboardUrl}}/categories/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "تصنيف طويل جدا جدا جدا",
+  "name_en": "Category Name That Is Too Long"
+}
+
+### Categories update - rename + activate -> 200
+PUT {{dashboardUrl}}/categories/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "category_id": {{newCategoryId}},
+  "name_en": "Renamed Category",
+  "is_active": true
+}
+
+### Categories delete - category with books -> 409 clear message
+POST {{dashboardUrl}}/categories/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "category_id": {{categoryId}}
+}
+
+### Categories delete - new empty category -> 200
+POST {{dashboardUrl}}/categories/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "category_id": {{newCategoryId}}
+}
+
+###############################################################################
+# 7) USERS
+###############################################################################
+
+### Users read - all users (real name column)
+GET {{dashboardUrl}}/users/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Users read - search by name
+GET {{dashboardUrl}}/users/read?search=Test
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Users read - search by phone
+GET {{dashboardUrl}}/users/read?search=0900000001
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Users read - filter admins only (role = 2)
+GET {{dashboardUrl}}/users/read?role=2
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Users read - filter normal users only (role = 1)
+GET {{dashboardUrl}}/users/read?role=1
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Users read - invalid role -> 422
+GET {{dashboardUrl}}/users/read?role=99
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+###############################################################################
+# 8) AUTHORS
+###############################################################################
+
+### Authors read - English sort
+GET {{dashboardUrl}}/authors/read?locale=en
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### Authors write - valid author -> 201
+# @name authorWrite
+POST {{dashboardUrl}}/authors/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "مؤلف اختبار",
+  "name_en": "Test Author",
+  "bio_ar": "نبذة عربية عن المؤلف",
+  "bio_en": "English bio for test author"
+}
+
+### Authors write - bio > 1000 chars -> 422
+POST {{dashboardUrl}}/authors/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "مؤلف",
+  "name_en": "Author",
+  "bio_ar": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "bio_en": "bio"
+}
+
+### Authors update - rename + bio -> 200
+PUT {{dashboardUrl}}/authors/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "author_id": {{newAuthorId}},
+  "name_en": "Renamed Author",
+  "bio_en": "Updated English bio"
+}
+
+### Authors delete - author with books -> 409 clear message
+POST {{dashboardUrl}}/authors/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "author_id": {{authorId}}
+}
+
+### Authors delete - new empty author -> 200
+POST {{dashboardUrl}}/authors/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "author_id": {{newAuthorId}}
+}
