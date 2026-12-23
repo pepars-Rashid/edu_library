@@ -34,14 +34,17 @@ class CategoryController extends Controller
     public function write(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name_ar' => ['required', 'string', 'max:50'],
-            'name_en' => ['required', 'string', 'max:50'],
+            'name_ar' => ['required', 'string', 'max:20'],
+            'name_en' => ['required', 'string', 'max:20'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
         $category = Category::create([
             'name_ar' => $validated['name_ar'],
             'name_en' => $validated['name_en'],
-            'is_active' => true,
+            'is_active' => array_key_exists('is_active', $validated) && $validated['is_active'] !== null
+                ? filter_var($validated['is_active'], FILTER_VALIDATE_BOOLEAN)
+                : true,
         ]);
 
         return FlutterHelper::success([
@@ -49,6 +52,7 @@ class CategoryController extends Controller
                 'id' => $category->id,
                 'name_ar' => $category->name_ar,
                 'name_en' => $category->name_en,
+                'is_active' => (bool) $category->is_active,
             ],
         ], 'Category created successfully', 201);
     }
@@ -57,8 +61,9 @@ class CategoryController extends Controller
     {
         $validated = $request->validate([
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'name_ar' => ['nullable', 'string', 'max:50'],
-            'name_en' => ['nullable', 'string', 'max:50'],
+            'name_ar' => ['nullable', 'string', 'max:20'],
+            'name_en' => ['nullable', 'string', 'max:20'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
         $category = Category::findOrFail($validated['category_id']);
@@ -66,6 +71,9 @@ class CategoryController extends Controller
         $category->update([
             'name_ar' => $validated['name_ar'] ?? $category->name_ar,
             'name_en' => $validated['name_en'] ?? $category->name_en,
+            'is_active' => array_key_exists('is_active', $validated) && $validated['is_active'] !== null
+                ? filter_var($validated['is_active'], FILTER_VALIDATE_BOOLEAN)
+                : $category->is_active,
         ]);
 
         return FlutterHelper::success([
@@ -73,6 +81,7 @@ class CategoryController extends Controller
                 'id' => $category->id,
                 'name_ar' => $category->name_ar,
                 'name_en' => $category->name_en,
+                'is_active' => (bool) $category->is_active,
             ],
         ], 'Category updated successfully');
     }
@@ -84,6 +93,14 @@ class CategoryController extends Controller
         ]);
 
         $category = Category::findOrFail($validated['category_id']);
+
+        if ($category->books()->exists()) {
+            return FlutterHelper::error(
+                'Cannot delete category because it has existing books.',
+                409
+            );
+        }
+
         $category->delete();
 
         return FlutterHelper::success([], 'Category deleted successfully');

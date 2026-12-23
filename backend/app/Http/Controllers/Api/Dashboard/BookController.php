@@ -2,18 +2,12 @@
 
 namespace App\Http\Controllers\Api\Dashboard;
 
-use App\DTOs\Flutter\BookDTO;
-use App\Enums\BorrowOrderStatus;
-use App\Enums\BorrowingItemStatus;
 use App\Http\Controllers\Controller;
-use App\Models\Author;
 use App\Models\Book;
-use App\Models\Category;
 use App\Services\Flutter\BookService;
 use App\Support\FlutterHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class BookController extends Controller
 {
@@ -21,23 +15,20 @@ class BookController extends Controller
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string'],
-            'locale' => ['nullable', 'string'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $locale = $validated['locale'] ?? 'en';
-        $language = FlutterHelper::language($request);
+        $isActive = null;
+        if (array_key_exists('is_active', $validated) && $validated['is_active'] !== null) {
+            $isActive = filter_var($validated['is_active'], FILTER_VALIDATE_BOOLEAN);
+        }
 
-        $query = $validated['search'] ?? null;
-
-        $books = (new BookService())->searchBooks(
-            $language,
-            null,
-            $query !== null ? trim($query) : null,
-            null
+        $books = (new BookService())->listAdminBooks(
+            $validated['search'] ?? null,
+            $isActive
         );
 
         return FlutterHelper::success([
-            'language' => $language,
             'books' => $books,
         ]);
     }
@@ -45,30 +36,25 @@ class BookController extends Controller
     public function write(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'title_ar' => ['required', 'string', 'max:200'],
-            'title_en' => ['required', 'string', 'max:200'],
-            'description_ar' => ['required', 'string'],
-            'description_en' => ['required', 'string'],
+            'name_ar' => ['required', 'string', 'max:200'],
+            'name_en' => ['required', 'string', 'max:200'],
+            'description_ar' => ['required', 'string', 'max:1000'],
+            'description_en' => ['required', 'string', 'max:1000'],
             'price' => ['required', 'numeric', 'min:0'],
             'author_id' => ['required', 'integer', 'exists:authors,id'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
+            'is_active' => ['nullable', 'boolean'],
+            'copies_count' => ['nullable', 'integer', 'min:0', 'max:500'],
         ]);
 
-        $book = Book::create([
-            'name_ar' => $validated['title_ar'],
-            'name_en' => $validated['title_en'],
-            'description_ar' => $validated['description_ar'],
-            'description_en' => $validated['description_en'],
-            'price' => $validated['price'],
-            'author_id' => $validated['author_id'],
-            'category_id' => $validated['category_id'],
-            'is_active' => true,
-        ]);
+        $copiesCount = array_key_exists('copies_count', $validated) && $validated['copies_count'] !== null
+            ? (int) $validated['copies_count']
+            : 1;
 
-        $dto = BookDTO::fromModel($book, $validated['locale'] ?? 'en');
+        $book = (new BookService())->createAdminBook($validated, $copiesCount);
 
         return FlutterHelper::success([
-            'book' => $dto->toArray(),
+            'book' => $book,
         ], 'Book created successfully', 201);
     }
 
@@ -76,32 +62,21 @@ class BookController extends Controller
     {
         $validated = $request->validate([
             'book_id' => ['required', 'integer', 'exists:books,id'],
-            'title_ar' => ['nullable', 'string', 'max:200'],
-            'title_en' => ['nullable', 'string', 'max:200'],
-            'description_ar' => ['nullable', 'string'],
-            'description_en' => ['nullable', 'string'],
+            'name_ar' => ['nullable', 'string', 'max:200'],
+            'name_en' => ['nullable', 'string', 'max:200'],
+            'description_ar' => ['nullable', 'string', 'max:1000'],
+            'description_en' => ['nullable', 'string', 'max:1000'],
             'price' => ['nullable', 'numeric', 'min:0'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
-            // Note: author_id was missing in original spec, adding it now
             'author_id' => ['nullable', 'integer', 'exists:authors,id'],
+            'is_active' => ['nullable', 'boolean'],
         ]);
 
         $book = Book::findOrFail($validated['book_id']);
-
-        $book->update([
-            'name_ar' => $validated['title_ar'] ?? $book->name_ar,
-            'name_en' => $validated['title_en'] ?? $book->name_en,
-            'description_ar' => $validated['description_ar'] ?? $book->description_ar,
-            'description_en' => $validated['description_en'] ?? $book->description_en,
-            'price' => $validated['price'] ?? $book->price,
-            'author_id' => $validated['author_id'] ?? $book->author_id,
-            'category_id' => $validated['category_id'] ?? $book->category_id,
-        ]);
-
-        $dto = BookDTO::fromModel($book, $validated['locale'] ?? 'en');
+        $book = (new BookService())->updateAdminBook($book, $validated);
 
         return FlutterHelper::success([
-            'book' => $dto->toArray(),
+            'book' => $book,
         ], 'Book updated successfully');
     }
 
@@ -112,6 +87,14 @@ class BookController extends Controller
         ]);
 
         $book = Book::findOrFail($validated['book_id']);
+
+        if ($book->copies()->whereHas('borrowingItems')->exists()) {
+            return FlutterHelper::error(
+                'Cannot delete book because its copies have borrowing history. Set is_active to false instead.',
+                409
+            );
+        }
+
         $book->delete();
 
         return FlutterHelper::success([], 'Book deleted successfully');

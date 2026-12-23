@@ -32,6 +32,28 @@ class OrderService
             ->all();
     }
 
+    public function listAllOrders(?BorrowOrderStatus $status = null, string $language = 'en'): array
+    {
+        $orders = BorrowOrder::with(['user', 'items.bookCopy.book.category'])
+            ->when($status !== null, fn ($q) => $q->where('status', $status->value))
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get();
+
+        return $orders
+            ->map(function (BorrowOrder $order) use ($language) {
+                $data = OrderDTO::fromModel($order, $language)->toArray();
+                $data['user'] = $order->user ? [
+                    'user_id' => (int) $order->user->id,
+                    'name' => (string) $order->user->name,
+                    'phone' => (string) $order->user->phone,
+                ] : null;
+
+                return $data;
+            })
+            ->all();
+    }
+
     public function getOrder(int $userId, int $orderId, string $language): array
     {
         $order = $this->findUserOrder($orderId, $userId, ['items.bookCopy.book.category']);
@@ -391,15 +413,15 @@ class OrderService
         return $order;
     }
 
-    private function parseStatusFilter(mixed $status): ?BorrowOrderStatus
+    public function parseStatusFilter(mixed $status, string $errorMessage = 'Invalid order status filter'): ?BorrowOrderStatus
     {
         if ($status === null || $status === '') {
             return null;
         }
 
         if (!is_scalar($status)) {
-            throw new ApiException('Invalid order status filter', 422, [
-                'status' => ['Invalid order status filter'],
+            throw new ApiException($errorMessage, 422, [
+                'status' => [$errorMessage],
             ]);
         }
 
@@ -418,8 +440,8 @@ class OrderService
         }
 
         if (!$enum) {
-            throw new ApiException('Invalid order status filter', 422, [
-                'status' => ['Invalid order status filter'],
+            throw new ApiException($errorMessage, 422, [
+                'status' => [$errorMessage],
             ]);
         }
 

@@ -36,8 +36,8 @@ class AuthorController extends Controller
         $validated = $request->validate([
             'name_ar' => ['required', 'string', 'max:50'],
             'name_en' => ['required', 'string', 'max:50'],
-            'bio_ar' => ['required', 'string'],
-            'bio_en' => ['required', 'string'],
+            'bio_ar' => ['required', 'string', 'max:1000'],
+            'bio_en' => ['required', 'string', 'max:1000'],
         ]);
 
         $author = Author::create([
@@ -64,8 +64,8 @@ class AuthorController extends Controller
             'author_id' => ['required', 'integer', 'exists:authors,id'],
             'name_ar' => ['nullable', 'string', 'max:50'],
             'name_en' => ['nullable', 'string', 'max:50'],
-            'bio_ar' => ['nullable', 'string'],
-            'bio_en' => ['nullable', 'string'],
+            'bio_ar' => ['nullable', 'string', 'max:1000'],
+            'bio_en' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $author = Author::findOrFail($validated['author_id']);
@@ -95,6 +95,14 @@ class AuthorController extends Controller
         ]);
 
         $author = Author::findOrFail($validated['author_id']);
+
+        if ($author->books()->exists()) {
+            return FlutterHelper::error(
+                'Cannot delete author because they have existing books.',
+                409
+            );
+        }
+
         $author->delete();
 
         return FlutterHelper::success([], 'Author deleted successfully');

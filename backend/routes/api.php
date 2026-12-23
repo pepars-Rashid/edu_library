@@ -1,5 +1,11 @@
 <?php
 
+use App\Http\Controllers\Api\Dashboard\AuthorController as DashboardAuthorController;
+use App\Http\Controllers\Api\Dashboard\BookController as DashboardBookController;
+use App\Http\Controllers\Api\Dashboard\CategoryController as DashboardCategoryController;
+use App\Http\Controllers\Api\Dashboard\CopyController as DashboardCopyController;
+use App\Http\Controllers\Api\Dashboard\OrderController as DashboardOrderController;
+use App\Http\Controllers\Api\Dashboard\UserController as DashboardUserController;
 use App\Http\Controllers\Api\Flutter\AuthController;
 use App\Http\Controllers\Api\Flutter\BookController;
 use App\Http\Controllers\Api\Flutter\CategoryController;
@@ -47,29 +53,34 @@ Route::prefix('flutter')->group(function () {
 });
 
 // Dashboard API - admin only
-Route::prefix('dashboard')->group(function () {
+Route::prefix('dashboard')->middleware(['auth:sanctum', 'admin'])->group(function () {
     // Books
-    Route::get('/books/read', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'read']);
-    Route::post('/books/write', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'write']);
-    Route::put('/books/update', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'update']);
-    Route::post('/books/delete', [\App\Http\Controllers\Api\Dashboard\BookController::class, 'delete']);
+    Route::get('/books/read', [DashboardBookController::class, 'read']);
+    Route::post('/books/write', [DashboardBookController::class, 'write']);
+    Route::put('/books/update', [DashboardBookController::class, 'update']);
+    Route::post('/books/delete', [DashboardBookController::class, 'delete']);
+
+    // Book copies
+    Route::get('/copies/read', [DashboardCopyController::class, 'read']);
+    Route::post('/copies/write', [DashboardCopyController::class, 'write']);
+    Route::post('/copies/delete', [DashboardCopyController::class, 'delete']);
 
     // Orders
-    Route::get('/orders/read', [\App\Http\Controllers\Api\Dashboard\OrderController::class, 'read']);
-    Route::put('/orders/update', [\App\Http\Controllers\Api\Dashboard\OrderController::class, 'update']);
+    Route::get('/orders/read', [DashboardOrderController::class, 'read']);
+    Route::put('/orders/update', [DashboardOrderController::class, 'update']);
 
     // Categories
-    Route::get('/categories/read', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'read']);
-    Route::post('/categories/write', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'write']);
-    Route::put('/categories/update', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'update']);
-    Route::post('/categories/delete', [\App\Http\Controllers\Api\Dashboard\CategoryController::class, 'delete']);
+    Route::get('/categories/read', [DashboardCategoryController::class, 'read']);
+    Route::post('/categories/write', [DashboardCategoryController::class, 'write']);
+    Route::put('/categories/update', [DashboardCategoryController::class, 'update']);
+    Route::post('/categories/delete', [DashboardCategoryController::class, 'delete']);
 
     // Users (admin only)
-    Route::get('/users/read', [\App\Http\Controllers\Api\Dashboard\UserController::class, 'read']);
+    Route::get('/users/read', [DashboardUserController::class, 'read']);
 
     // Authors
-    Route::get('/authors/read', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'read']);
-    Route::post('/authors/write', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'write']);
-    Route::put('/authors/update', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'update']);
-    Route::post('/authors/delete', [\App\Http\Controllers\Api\Dashboard\AuthorController::class, 'delete']);
+    Route::get('/authors/read', [DashboardAuthorController::class, 'read']);
+    Route::post('/authors/write', [DashboardAuthorController::class, 'write']);
+    Route::put('/authors/update', [DashboardAuthorController::class, 'update']);
+    Route::post('/authors/delete', [DashboardAuthorController::class, 'delete']);
 });
