@@ -157,14 +157,15 @@ Authorization: Bearer <token>
 
 ---
 
-## 2) الكتالوج (عام)
+## 2) الكتالوج (يحتاج توكن)
 
-### GET `/main` — عام
+### GET `/main` — يحتاج توكن
 
 **المدخلات:** لا يوجد (فقط `Accept-Language` اختياري).
 
 ```http
 GET /main
+Authorization: Bearer <token>
 Accept-Language: ar
 ```
 
@@ -196,12 +197,13 @@ Accept-Language: ar
 
 ---
 
-### GET `/categories` — عام
+### GET `/categories` — يحتاج توكن
 
 **المدخلات:** لا يوجد.
 
 ```http
 GET /categories
+Authorization: Bearer <token>
 Accept-Language: ar
 ```
 
@@ -222,7 +224,7 @@ Accept-Language: ar
 
 ---
 
-### GET `/search` — عام
+### GET `/search` — يحتاج توكن
 
 **المدخلات (Query Params — كلها اختيارية):**
 - `query`: نص للبحث في اسم الكتاب (عربي/إنجليزي) أو اسم التصنيف.
@@ -232,6 +234,7 @@ Accept-Language: ar
 
 ```http
 GET /search?query=أولاد&category_id=1
+Authorization: Bearer <token>
 Accept-Language: ar
 ```
 
@@ -263,13 +266,14 @@ Accept-Language: ar
 
 ---
 
-### GET `/details` — عام
+### GET `/details` — يحتاج توكن
 
 **المدخلات (Query):**
 - `book_id` (مطلوب): رقم كتاب (`integer` أكبر من 0).
 
 ```http
 GET /details?book_id=1
+Authorization: Bearer <token>
 Accept-Language: ar
 ```
 

@@ -22,21 +22,21 @@ Route::get('/hello', function () {
     return response()->json([
         'message' => 'Hello from Laravel!',
     ], 200, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-});
+})->middleware('auth:sanctum');
 
 Route::prefix('flutter')->group(function () {
     // Public auth
     Route::post('/signup', [AuthController::class, 'signup']);
     Route::post('/login', [AuthController::class, 'login']);
 
-    // Public catalog
-    Route::get('/main', [BookController::class, 'main']);
-    Route::get('/categories', [CategoryController::class, 'index']);
-    Route::get('/search', [BookController::class, 'search']);
-    Route::get('/details', [BookController::class, 'details']);
-
     // Protected routes (Sanctum)
     Route::middleware('auth:sanctum')->group(function () {
+        // Catalog
+        Route::get('/main', [BookController::class, 'main']);
+        Route::get('/categories', [CategoryController::class, 'index']);
+        Route::get('/search', [BookController::class, 'search']);
+        Route::get('/details', [BookController::class, 'details']);
+
         Route::post('/logout', [AuthController::class, 'logout']);
 
         Route::get('/favorite', [FavoriteController::class, 'index']);

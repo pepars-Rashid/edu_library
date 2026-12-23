@@ -1,10 +1,11 @@
 @baseUrl = http://127.0.0.1:8000/api/flutter
-@lang = ar
-@token = 17|Sr7mr0WZOMYVyrm7U5Jh52XAkeOZwqhjlVlXsyjz12580acc
+@lang = en
+@token = 18|MFI9TTkCiW0wa6BnjKLHNlTB9kqW4LSnJP1cedjt546ece33
 @bookCopyId = 1
 @categoryId = 1
 @orderId = 1
 @orderItemId = 1
+@bookId = 1
 
 ###############################################################################
 # 1) AUTH (Public)
@@ -30,7 +31,7 @@ Content-Type: application/json
 
 {
   "name": "Ahmad 2",
-  "phone": "0912345677",
+  "phone": "0912365365",
   "password": "password123"
 }
 
@@ -52,12 +53,12 @@ Accept-Language: {{lang}}
 Content-Type: application/json
 
 {
-  "phone": "0912345678",
+  "phone": "0912365365",
   "password": "wrongpassword"
 }
 
 ###############################################################################
-# 2) MAIN, CATEGORIES, SEARCH, DETAILS (Public)
+# 2) MAIN, CATEGORIES, SEARCH, DETAILS (Protected - تحتاج توكن)
 # جرّب تغيير @lang فوق من ar إلى en وأعد الإرسال
 ###############################################################################
 
@@ -65,36 +66,43 @@ Content-Type: application/json
 GET {{baseUrl}}/main
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ### 4. Categories - كل التصنيفات
 GET {{baseUrl}}/categories
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ### 5a. Search - بحث باسم الكتاب
-GET {{baseUrl}}/search?query=
+GET {{baseUrl}}/search?name=Children
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ### 5b. Search - بحث حسب category_id
 GET {{baseUrl}}/search?category_id={{categoryId}}
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ### 5c. Search - category غير موجود (المتوقع 404)
 GET {{baseUrl}}/search?category_id=1
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ### 6a. Details - تفاصيل الكتاب مع المؤلف والتصنيف
 GET {{baseUrl}}/details?book_id={{bookId}}
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ### 6b. Details - كتاب غير موجود (المتوقع 404)
 GET {{baseUrl}}/details?book_id=9999
 Accept: application/json
 Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
 
 ###############################################################################
 # 3) FAVORITES (Protected - ضع التوكن في @token بالأعلى أولاً)
@@ -162,7 +170,7 @@ Content-Type: application/json
   "due_date": "2026-12-30",
   "items": [
     {
-      "book_copy_id": {{bookCopyId}}
+      "book_copy_id": 3
     }
   ]
 }
@@ -178,8 +186,8 @@ Content-Type: application/json
   "due_date": "2026-12-30",
   "items": [
     {
-      "book_id": {{bookId}},
-      "quantity": 1
+      "book_id": 2,
+      "quantity": 2
     }
   ]
 }
@@ -191,13 +199,13 @@ Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
 ### 11b. Orders List - فلترة حسب الحالة (1 = Preparing)
-GET {{baseUrl}}/order?status=1
+GET {{baseUrl}}/order?status=2
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
 ### 12a. Order Read - تفاصيل طلب واحد
-GET {{baseUrl}}/order/read?order_id={{orderId}}
+GET {{baseUrl}}/order/read?order_id=5
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
@@ -216,10 +224,10 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": {{orderId}},
+  "order_id": 5,
   "items": [
     {
-      "book_id": {{bookId}},
+      "book_id": 3,
       "quantity": 1
     }
   ]
@@ -233,10 +241,10 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": {{orderId}},
+  "order_id":5,
   "items": [
     {
-      "book_id": {{bookId}},
+      "book_id": 3,
       "quantity": 1
     }
   ]
@@ -250,8 +258,8 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": {{orderId}},
-  "order_item_ids": [{{orderItemId}}, 9]
+  "order_id": 5,
+  "order_item_ids": [8]
 }
 
 ### 15b. Order Cancel - إلغاء الطلب بالكامل (إرسال order_id فقط)
@@ -262,7 +270,7 @@ Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": {{orderId}}
+  "order_id": 5
 }
 
 ###############################################################################
