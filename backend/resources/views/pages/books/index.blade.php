@@ -10,7 +10,7 @@
                     <x-ui.icon name="search" class="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
                     <x-ui.input placeholder="Search by title, author, or category..." class="pl-8" />
                 </div>
-                <x-ui.button size="sm">
+                <x-ui.button size="sm" href="{{ route('books.create') }}">
                     <x-ui.icon name="plus" class="size-4" />
                     Add book
                 </x-ui.button>
@@ -37,7 +37,9 @@
                         </x-ui.table.cell>
 
                         <x-ui.table.cell class="font-medium">
-                            {{ $book['name'] }}
+                            <a href="{{ route('books.show', $book['id']) }}" class="hover:underline">
+                                {{ $book['name'] }}
+                            </a>
                         </x-ui.table.cell>
 
                         <x-ui.table.cell>
