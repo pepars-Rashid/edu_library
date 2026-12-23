@@ -21,7 +21,6 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read User $user
  * @property-read \Illuminate\Database\Eloquent\Collection<int, BorrowingItem> $items
  */
-
 class BorrowOrder extends Model
 {
     protected $fillable = [
@@ -36,7 +35,7 @@ class BorrowOrder extends Model
     protected $casts = [
         'status' => BorrowOrderStatus::class,
         'is_paid' => 'boolean',
-        'due_date' => 'datetime',
+        'due_date' => 'date',
         'reserved_at' => 'datetime',
         'picked_up_at' => 'datetime',
     ];

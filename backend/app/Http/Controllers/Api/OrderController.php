@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Api\Flutter;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\Flutter\OrderService;
-use App\Support\FlutterHelper;
+use App\Services\OrderService;
+use App\Support\Helper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,11 +16,11 @@ class OrderController extends Controller
             'status' => ['nullable'],
         ]);
 
-        $userId = FlutterHelper::userId($request);
-        $language = FlutterHelper::language($request);
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
         $orders = (new OrderService())->listOrders($userId, $validated['status'] ?? null, $language);
 
-        return FlutterHelper::success([
+        return Helper::success([
             'language' => $language,
             'orders' => $orders,
         ]);
@@ -32,11 +32,11 @@ class OrderController extends Controller
             'order_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        $userId = FlutterHelper::userId($request);
-        $language = FlutterHelper::language($request);
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
         $order = (new OrderService())->getOrder($userId, (int) $validated['order_id'], $language);
 
-        return FlutterHelper::success([
+        return Helper::success([
             'language' => $language,
             'order' => $order,
         ]);
@@ -50,9 +50,9 @@ class OrderController extends Controller
             'is_paid' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*' => ['required', 'array'],
-            'items.*.book_id' => ['nullable', 'integer', 'min:1'],
-            'items.*.book_copy_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.book_id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['nullable', 'integer', 'min:1'],
+            'items.*.due_date' => ['nullable', 'date'],
         ], [
             'items.required' => 'Cannot create an empty order',
             'items.array' => 'Cannot create an empty order',
@@ -61,11 +61,11 @@ class OrderController extends Controller
             'items.*.array' => 'Invalid order item',
         ]);
 
-        $userId = FlutterHelper::userId($request);
-        $language = FlutterHelper::language($request);
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
         $order = (new OrderService())->createOrder($userId, $validated, $language);
 
-        return FlutterHelper::success(['order' => $order], 'Order created successfully', 201);
+        return Helper::success(['order' => $order], 'Order created successfully', 201);
     }
 
     public function update(Request $request): JsonResponse
@@ -74,41 +74,56 @@ class OrderController extends Controller
             'order_id' => ['required', 'integer', 'min:1'],
             'due_date' => ['nullable', 'date'],
             'is_paid' => ['nullable', 'boolean'],
+            'status' => ['nullable'],
             'items' => ['nullable', 'array', 'min:1'],
             'items.*' => ['required', 'array'],
-            'items.*.book_id' => ['nullable', 'integer', 'min:1'],
-            'items.*.book_copy_id' => ['nullable', 'integer', 'min:1'],
+            'items.*.book_id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['nullable', 'integer', 'min:1'],
+            'items.*.due_date' => ['nullable', 'date'],
         ], [
             'items.min' => 'Items list cannot be empty',
             'items.*.required' => 'Invalid order item',
             'items.*.array' => 'Invalid order item',
         ]);
 
-        $userId = FlutterHelper::userId($request);
-        $language = FlutterHelper::language($request);
-        $order = (new OrderService())->addOrUpdateOrder($userId, $validated, $language);
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
+        $isAdmin = Helper::isAdmin($request);
+        $order = (new OrderService())->updateOrder($userId, $validated, $language, $isAdmin);
 
-        return FlutterHelper::success(['order' => $order], 'Order updated successfully');
+        return Helper::success(['order' => $order], 'Order updated successfully');
     }
 
-    public function cancel(Request $request): JsonResponse
+    public function adminRead(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'order_id' => ['required', 'integer', 'min:1'],
-            'order_item_ids' => ['nullable', 'array'],
-            'order_item_ids.*' => ['integer', 'min:1'],
+            'status' => ['nullable'],
+            'order_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $userId = FlutterHelper::userId($request);
-        $language = FlutterHelper::language($request);
-        $order = (new OrderService())->cancelOrder(
-            $userId,
-            (int) $validated['order_id'],
-            $validated['order_item_ids'] ?? null,
-            $language
-        );
+        $language = Helper::language($request);
+        $service = new OrderService();
 
-        return FlutterHelper::success(['order' => $order], 'Order cancellation processed successfully');
+        if (array_key_exists('order_id', $validated) && $validated['order_id'] !== null) {
+            $order = $service->getOrder(
+                Helper::userId($request),
+                (int) $validated['order_id'],
+                $language,
+                true
+            );
+
+            return Helper::success([
+                'language' => $language,
+                'order' => $order,
+            ]);
+        }
+
+        $status = $service->parseStatusFilter($validated['status'] ?? null);
+        $orders = $service->listAllOrders($status, $language);
+
+        return Helper::success([
+            'language' => $language,
+            'orders' => $orders,
+        ]);
     }
 }

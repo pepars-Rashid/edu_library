@@ -1,9 +1,9 @@
 <?php
 
-namespace App\DTOs\Flutter;
+namespace App\DTOs;
 
 use App\Models\Category;
-use App\Support\FlutterHelper;
+use App\Support\Helper;
 
 class CategoryDTO
 {
@@ -17,7 +17,7 @@ class CategoryDTO
     {
         return new self(
             (int) $category->id,
-            (string) FlutterHelper::localized($category, 'name', $language)
+            (string) Helper::localized($category, 'name', $language)
         );
     }
 

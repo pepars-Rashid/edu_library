@@ -1,6 +1,6 @@
 <?php
 
-namespace App\DTOs\Flutter;
+namespace App\DTOs;
 
 use App\Enums\BorrowOrderStatus;
 use App\Models\BorrowOrder;
@@ -30,7 +30,21 @@ class OrderDTO
             : BorrowOrderStatus::from((int) $order->status);
 
         $items = $order->items
-            ->map(fn (BorrowingItem $item) => BorrowingItemDTO::fromModel($item, $language)->toArray())
+            ->map(function (BorrowingItem $item) use ($language) {
+                $book = $item->book;
+                $bookDto = $book ? BookDTO::fromModel($book, $language)->toArray() : null;
+
+                return [
+                    'item_id' => (int) $item->id,
+                    'order_id' => (int) $item->borrow_order_id,
+                    'book_id' => (int) $item->book_id,
+                    'quantity' => (int) $item->quantity,
+                    'due_date' => $item->due_date?->toDateString(),
+                    'book' => $bookDto,
+                    'borrow_price' => (float) $item->borrow_price,
+                    'created_at' => $item->created_at?->toDateTimeString(),
+                ];
+            })
             ->values()
             ->all();
 
@@ -39,7 +53,7 @@ class OrderDTO
             (int) $order->user_id,
             $status->value,
             $status->name,
-            $order->due_date?->toDateTimeString(),
+            $order->due_date?->toDateString(),
             (bool) $order->is_paid,
             $order->reserved_at?->toDateTimeString(),
             $order->picked_up_at?->toDateTimeString(),

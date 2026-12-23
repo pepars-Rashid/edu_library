@@ -1,114 +1,179 @@
-@baseUrl = http://127.0.0.1:8000/api/flutter
+# Edu Library - Public / User API tests
+# Run the Login requests first; tokens are captured automatically from their responses.
+# If your REST Client does not support response variables, paste the raw token into @token / @adminToken.
+
+@baseUrl = http://127.0.0.1:8000/api
 @lang = en
-@token = 18|MFI9TTkCiW0wa6BnjKLHNlTB9kqW4LSnJP1cedjt546ece33
-@bookCopyId = 1
-@categoryId = 1
-@orderId = 1
-@orderItemId = 1
+
+@userPhone = 0900000000
+@userPassword = password
+@adminPhone = 0900000001
+@adminPassword = password
+
+@token = {{login.response.body.$.token}}
+@adminToken = {{adminLogin.response.body.$.token}}
+
 @bookId = 1
+@secondBookId = 2
+@categoryId = 1
+@createdOrderId = {{createOrder.response.body.$.order.order_id}}
 
 ###############################################################################
-# 1) AUTH (Public)
+# 1) AUTH
 ###############################################################################
 
-### 1. Signup - حساب جديد (phone فريد وبحد أقصى 10 خانات)
-POST {{baseUrl}}/signup
-Accept: application/json
-Accept-Language: {{lang}}
-Content-Type: application/json
-
-{
-  "name": "Ahmad",
-  "phone": "0912365365",
-  "password": "password123"
-}
-
-### 1b. Signup - اختبار تكرار الرقم (المتوقع 422)
-POST {{baseUrl}}/signup
-Accept: application/json
-Accept-Language: {{lang}}
-Content-Type: application/json
-
-{
-  "name": "Ahmad 2",
-  "phone": "0912365365",
-  "password": "password123"
-}
-
-### 2. Login - تسجيل دخول (phone + password)
+### 1a. Login as seeded normal user -> copy/use token automatically
+# @name login
 POST {{baseUrl}}/login
 Accept: application/json
 Accept-Language: {{lang}}
 Content-Type: application/json
 
 {
-  "phone": "0912365365",
-  "password": "password123"
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
 }
 
-### 2b. Login - كلمة سر خاطئة (المتوقع 401)
+### 1b. Login as seeded admin (used for status transitions below)
+# @name adminLogin
 POST {{baseUrl}}/login
 Accept: application/json
 Accept-Language: {{lang}}
 Content-Type: application/json
 
 {
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### 1c. Signup - new normal user -> 201
+POST {{baseUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Ahmad Test",
   "phone": "0912365365",
+  "password": "password123"
+}
+
+### 1d. Signup - duplicate phone -> 422
+POST {{baseUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Ahmad Duplicate",
+  "phone": "0912365365",
+  "password": "password123"
+}
+
+### 1e. Signup - invalid Syrian phone -> 422
+POST {{baseUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Bad Phone",
+  "phone": "09123456",
+  "password": "password123"
+}
+
+### 1f. Login - wrong password -> 401
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
   "password": "wrongpassword"
 }
 
+### 1g. Current authenticated user
+GET {{baseUrl}}/user
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
 ###############################################################################
-# 2) MAIN, CATEGORIES, SEARCH, DETAILS (Protected - تحتاج توكن)
-# جرّب تغيير @lang فوق من ar إلى en وأعد الإرسال
+# 2) CATALOG (all book responses include quantity)
 ###############################################################################
 
-### 3. Main - الصفحة الرئيسية (الكتب مع تصنيف كل كتاب)
+### 2a. Main - all active books
 GET {{baseUrl}}/main
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 4. Categories - كل التصنيفات
+### 2b. Main - only books with quantity > 0
+GET {{baseUrl}}/main?available_only=1
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 2c. Categories - all
 GET {{baseUrl}}/categories
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 5a. Search - بحث باسم الكتاب
-GET {{baseUrl}}/search?name=Children
+### 2d. Categories - search by English name
+GET {{baseUrl}}/categories?search=Nov
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 5b. Search - بحث حسب category_id
-GET {{baseUrl}}/search?category_id={{categoryId}}
+### 2e. Categories - alias query parameter
+GET {{baseUrl}}/categories?query=Science
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 5c. Search - category غير موجود (المتوقع 404)
-GET {{baseUrl}}/search?category_id=1
+### 2f. Search - by book name
+GET {{baseUrl}}/search?name=Alley
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 6a. Details - تفاصيل الكتاب مع المؤلف والتصنيف
+### 2g. Search - by category_id + available_only
+GET {{baseUrl}}/search?category_id={{categoryId}}&available_only=1
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 2h. Search - by category_name
+GET {{baseUrl}}/search?category_name=Novels
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 2i. Search - missing category -> 404
+GET {{baseUrl}}/search?category_id=9999
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 2j. Details - book with author + category + quantity
 GET {{baseUrl}}/details?book_id={{bookId}}
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 6b. Details - كتاب غير موجود (المتوقع 404)
+### 2k. Details - missing book -> 404
 GET {{baseUrl}}/details?book_id=9999
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
 ###############################################################################
-# 3) FAVORITES (Protected - ضع التوكن في @token بالأعلى أولاً)
+# 3) FAVORITES
 ###############################################################################
 
-### 7. Favorite Add - إضافة كتاب للمفضلة
+### 3a. Favorite add -> 200
 POST {{baseUrl}}/favorite/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -119,13 +184,35 @@ Content-Type: application/json
   "book_id": {{bookId}}
 }
 
-### 8. Favorite List - عرض كتب المفضلة للمستخدم
+### 3b. Favorite add duplicate -> 409
+POST {{baseUrl}}/favorite/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "book_id": {{bookId}}
+}
+
+### 3c. Favorite list
 GET {{baseUrl}}/favorite
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 9. Favorite Delete - حذف كتاب من المفضلة
+### 3d. Favorite delete -> 200
+POST {{baseUrl}}/favorite/delete
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "book_id": {{bookId}}
+}
+
+### 3e. Favorite delete missing -> 404
 POST {{baseUrl}}/favorite/delete
 Accept: application/json
 Accept-Language: {{lang}}
@@ -137,148 +224,362 @@ Content-Type: application/json
 }
 
 ###############################################################################
-# 4) ORDERS (Protected)
-# الحالات: 1=Preparing | 2=Received | 3=Completed | 4=Cancelled
-# ملاحظة: إذا أعاد order/add خطأ 422 راجع أسماء المفاتيح في OrderController
+# 4) ORDERS - USER SIDE
+# Statuses: 1=Preparing | 2=Received | 3=Completed (no Cancelled)
 ###############################################################################
 
-### 10a. Order Add - طلب فارغ (المتوقع 422)
-POST {{baseUrl}}/order/add
+### 4a. Order add - good data with root due_date + per-item due_date -> 201
+# Stock is checked but NOT deducted at creation.
+# Order due_date becomes the latest item due date (2027-01-20).
+# @name createOrder
+POST {{baseUrl}}/orders/add
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "due_date": "2026-12-30",
+  "due_date": "2027-01-15",
   "items": [
     {
-      "book_id": 1,
-      "quantity": 1
-    }
-  ]
-}
-
-### 10b. Order Add - إنشاء طلب بنسخة كتاب (book_copy_id)
-POST {{baseUrl}}/order/add
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "due_date": "2026-12-30",
-  "items": [
+      "book_id": {{bookId}},
+      "quantity": 1,
+      "due_date": "2027-01-20"
+    },
     {
-      "book_copy_id": 3
-    }
-  ]
-}
-
-### 10c. Order Add - بديل باستخدام book_id و quantity
-POST {{baseUrl}}/order/add
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "due_date": "2026-12-30",
-  "items": [
-    {
-      "book_id": 2,
+      "book_id": {{secondBookId}},
       "quantity": 2
     }
   ]
 }
 
-### 11a. Orders List - كل طلبات المستخدم
-GET {{baseUrl}}/order
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-
-### 11b. Orders List - فلترة حسب الحالة (1 = Preparing)
-GET {{baseUrl}}/order?status=2
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-
-### 12a. Order Read - تفاصيل طلب واحد
-GET {{baseUrl}}/order/read?order_id=5
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-
-### 12b. Order Read - طلب غير موجود (المتوقع 404)
-GET {{baseUrl}}/order/read?order_id=1
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-
-### 13. Order Update - إضافة كتاب جديد إلى طلب موجود
-POST {{baseUrl}}/order/update
+### 4b. Order add - empty items -> 422
+POST {{baseUrl}}/orders/add
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": 5,
+  "due_date": "2027-01-15",
+  "items": []
+}
+
+### 4c. Order add - duplicate book_id in same payload -> 422
+POST {{baseUrl}}/orders/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "book_id": {{bookId}}, "quantity": 1 },
+    { "book_id": {{bookId}}, "quantity": 1 }
+  ]
+}
+
+### 4d. Order add - insufficient stock -> 409
+POST {{baseUrl}}/orders/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "items": [
+    { "book_id": {{bookId}}, "quantity": 999 }
+  ]
+}
+
+### 4e. Orders list - all current user orders
+GET {{baseUrl}}/orders
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4f. Orders list - filter by numeric status (1 = Preparing)
+GET {{baseUrl}}/orders?status=1
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4g. Orders list - filter by enum name
+GET {{baseUrl}}/orders?status=preparing
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4h. Orders list - invalid status -> 422 success:false
+GET {{baseUrl}}/orders?status=cancelled
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4i. Order read - current user's order
+GET {{baseUrl}}/orders/read?order_id={{createdOrderId}}
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4j. Order read - missing order -> 404
+GET {{baseUrl}}/orders/read?order_id=999999
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4k. Order update - add a new book while Preparing (upsert by book_id) -> 200
+# New book 3 gets its own due_date; order due_date becomes 2027-01-25.
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
   "items": [
     {
       "book_id": 3,
-      "quantity": 1
+      "quantity": 1,
+      "due_date": "2027-01-25"
     }
   ]
 }
 
-### 14. Order Items Add - المسار البديل (alias) لإضافة كتاب على طلب موجود
-POST {{baseUrl}}/order/items/add
+### 4l. Order update - update existing book quantity/due_date while Preparing -> 200
+# Sent quantity becomes the new total for book 1.
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id":5,
+  "order_id": {{createdOrderId}},
   "items": [
     {
-      "book_id": 3,
-      "quantity": 1
+      "book_id": {{bookId}},
+      "quantity": 1,
+      "due_date": "2027-01-21"
     }
   ]
 }
 
-### 15a. Order Cancel - إلغاء جزئي لعنصر مع تجاهل ID غير موجود (99999)
-POST {{baseUrl}}/order/cancel
+### 4m. Order items add alias - add book 4 while Preparing -> 200
+POST {{baseUrl}}/orders/items/add
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": 5,
-  "order_item_ids": [8]
+  "order_id": {{createdOrderId}},
+  "items": [
+    {
+      "book_id": 4,
+      "quantity": 1,
+      "due_date": "2027-01-24"
+    }
+  ]
 }
 
-### 15b. Order Cancel - إلغاء الطلب بالكامل (إرسال order_id فقط)
-POST {{baseUrl}}/order/cancel
+### 4n. Order update - root due_date only while Preparing -> 200
+# Applies to items with no due date / items matching the previous order due_date,
+# then recomputes order due_date as the latest item due_date.
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
-  "order_id": 5
+  "order_id": {{createdOrderId}},
+  "due_date": "2027-01-26"
+}
+
+### 4o. Order update - normal user tries status -> 403
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 2
+}
+
+### 4p. Order update - normal user tries is_paid -> 403
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "is_paid": true
 }
 
 ###############################################################################
-# 5) LOGOUT (Protected - جرّبه آخر شيء)
+# 5) ORDERS - ADMIN STATUS TRANSITIONS / STOCK LIFECYCLE
 ###############################################################################
 
-### 16. Logout - تسجيل الخروج وإبطال التوكن (بعدها جرّب GET /favorite ليعيد 401)
+### 5a. Invalid status 4 -> 422 success:false
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 4
+}
+
+### 5b. Removed status "cancelled" -> 422 success:false
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": "cancelled"
+}
+
+### 5c. Preparing -> Completed directly -> 422 success:false
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 3
+}
+
+### 5d. Preparing -> Received (admin) -> 200, stock deducted
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 2
+}
+
+### 5e. Check deducted quantity for book 1 (seed: 3 -> 2)
+GET {{baseUrl}}/details?book_id={{bookId}}
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 5f. Received -> Received with is_paid toggle (idempotent stock) -> 200
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": "received",
+  "is_paid": true
+}
+
+### 5g. Edit items/due_date while Received -> 400
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "items": [
+    { "book_id": {{bookId}}, "quantity": 1 }
+  ]
+}
+
+### 5h. Backward transition Received -> Preparing -> 400
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 1
+}
+
+### 5i. Received -> Completed (admin) -> 200, stock restored
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": "completed"
+}
+
+### 5j. Check restored quantity for book 1 (seed: 3 -> 2 -> 3)
+GET {{baseUrl}}/details?book_id={{bookId}}
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 5k. Completed -> Completed with is_paid toggle (idempotent stock) -> 200
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 3,
+  "is_paid": false
+}
+
+### 5l. Backward transition Completed -> Received -> 400
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "order_id": {{createdOrderId}},
+  "status": 2
+}
+
+### 5m. User order read after completion
+GET {{baseUrl}}/orders/read?order_id={{createdOrderId}}
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+###############################################################################
+# 6) LOGOUT (run last for the user token)
+###############################################################################
+
+### 6a. Logout current user -> 200
 POST {{baseUrl}}/logout
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 6b. Old token after logout -> 401 (run again after login to continue)
+GET {{baseUrl}}/user
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}

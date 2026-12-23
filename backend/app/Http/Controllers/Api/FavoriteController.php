@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Api\Flutter;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\Flutter\FavoriteService;
-use App\Support\FlutterHelper;
+use App\Services\FavoriteService;
+use App\Support\Helper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -12,11 +12,11 @@ class FavoriteController extends Controller
 {
     public function index(Request $request): JsonResponse
     {
-        $userId = FlutterHelper::userId($request);
-        $language = FlutterHelper::language($request);
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
         $favorites = (new FavoriteService())->getFavorites($userId, $language);
 
-        return FlutterHelper::success([
+        return Helper::success([
             'language' => $language,
             'favorites' => $favorites,
         ]);
@@ -28,10 +28,10 @@ class FavoriteController extends Controller
             'book_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        $userId = FlutterHelper::userId($request);
+        $userId = Helper::userId($request);
         (new FavoriteService())->addFavorite($userId, (int) $validated['book_id']);
 
-        return FlutterHelper::success([], 'Book added to favorites');
+        return Helper::success([], 'Book added to favorites');
     }
 
     public function remove(Request $request): JsonResponse
@@ -40,9 +40,9 @@ class FavoriteController extends Controller
             'book_id' => ['required', 'integer', 'min:1'],
         ]);
 
-        $userId = FlutterHelper::userId($request);
+        $userId = Helper::userId($request);
         (new FavoriteService())->removeFavorite($userId, (int) $validated['book_id']);
 
-        return FlutterHelper::success([], 'Book removed from favorites');
+        return Helper::success([], 'Book removed from favorites');
     }
 }

@@ -1,14 +1,15 @@
 <?php
 
-namespace App\Services\Flutter;
+namespace App\Services;
 
-use App\DTOs\Flutter\UserDTO;
+use App\DTOs\UserDTO;
 use App\Enums\UserRole;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthService
 {
@@ -60,13 +61,17 @@ class AuthService
 
     public function logout(User $user): void
     {
-        $user->currentAccessToken()?->delete();
+        $token = $user->currentAccessToken();
+
+        if ($token instanceof PersonalAccessToken) {
+            $token->delete();
+        }
     }
 
     private function buildAuthResult(User $user): array
     {
         $newToken = $user->createToken(
-            'flutter',
+            'api',
             ['*'],
             now()->addDays(self::TOKEN_TTL_DAYS)
         );

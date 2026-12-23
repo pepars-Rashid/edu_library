@@ -1,9 +1,9 @@
 <?php
 
-namespace App\DTOs\Flutter;
+namespace App\DTOs;
 
 use App\Models\Author;
-use App\Support\FlutterHelper;
+use App\Support\Helper;
 
 class AuthorDTO
 {
@@ -18,8 +18,8 @@ class AuthorDTO
     {
         return new self(
             (int) $author->id,
-            (string) FlutterHelper::localized($author, 'name', $language),
-            FlutterHelper::localized($author, 'bio', $language)
+            (string) Helper::localized($author, 'name', $language),
+            Helper::localized($author, 'bio', $language)
         );
     }
 

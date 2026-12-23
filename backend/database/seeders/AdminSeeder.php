@@ -15,10 +15,22 @@ class AdminSeeder extends Seeder
             return;
         }
 
+        $phone = (string) env('ADMIN_PHONE', '0900000001');
+        $existing = User::where('phone', $phone)->first();
+
+        if ($existing) {
+            $existing->update([
+                'name' => (string) env('ADMIN_NAME', 'Library Admin'),
+                'role' => UserRole::Admin,
+            ]);
+
+            return;
+        }
+
         User::create([
-            'name' => env('ADMIN_NAME', 'Library Admin'),
-            'phone' => env('ADMIN_PHONE', '0900000001'),
-            'password' => Hash::make(env('ADMIN_PASSWORD', 'password')),
+            'name' => (string) env('ADMIN_NAME', 'Library Admin'),
+            'phone' => $phone,
+            'password' => Hash::make((string) env('ADMIN_PASSWORD', 'password')),
             'role' => UserRole::Admin,
         ]);
     }

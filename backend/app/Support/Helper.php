@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
-class FlutterHelper
+class Helper
 {
     public const DEFAULT_LANGUAGE = 'ar';
 
@@ -112,6 +112,8 @@ class FlutterHelper
         if ($message !== null) {
             $payload['message'] = $message;
         }
+
+        unset($data['success'], $data['message']);
 
         return response()->json(array_merge($payload, $data), $status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }

@@ -1,10 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Api\Dashboard;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Author;
-use App\Support\FlutterHelper;
+use App\Services\AuthorService;
+use App\Support\Helper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,20 +15,20 @@ class AuthorController extends Controller
     {
         $validated = $request->validate([
             'locale' => ['nullable', 'string'],
+            'search' => ['nullable', 'string'],
         ]);
 
         $locale = $validated['locale'] ?? 'en';
-        $language = FlutterHelper::language($request);
+        $language = Helper::language($request);
 
-        $authors = Author::when($locale === 'ar', function ($q) {
-            $q->orderBy('name_ar');
-        })->when($locale !== 'ar', function ($q) {
-            $q->orderBy('name_en');
-        })->get(['id', 'name_ar', 'name_en', 'bio_ar', 'bio_en']);
+        $authors = (new AuthorService())->listAuthors(
+            $locale,
+            $validated['search'] ?? null
+        );
 
-        return FlutterHelper::success([
+        return Helper::success([
             'language' => $language,
-            'authors' => $authors->toArray(),
+            'authors' => $authors,
         ]);
     }
 
@@ -40,14 +41,9 @@ class AuthorController extends Controller
             'bio_en' => ['required', 'string', 'max:1000'],
         ]);
 
-        $author = Author::create([
-            'name_ar' => $validated['name_ar'],
-            'name_en' => $validated['name_en'],
-            'bio_ar' => $validated['bio_ar'],
-            'bio_en' => $validated['bio_en'],
-        ]);
+        $author = (new AuthorService())->createAuthor($validated);
 
-        return FlutterHelper::success([
+        return Helper::success([
             'author' => [
                 'id' => $author->id,
                 'name_ar' => $author->name_ar,
@@ -69,15 +65,9 @@ class AuthorController extends Controller
         ]);
 
         $author = Author::findOrFail($validated['author_id']);
+        $author = (new AuthorService())->updateAuthor($author, $validated);
 
-        $author->update([
-            'name_ar' => $validated['name_ar'] ?? $author->name_ar,
-            'name_en' => $validated['name_en'] ?? $author->name_en,
-            'bio_ar' => $validated['bio_ar'] ?? $author->bio_ar,
-            'bio_en' => $validated['bio_en'] ?? $author->bio_en,
-        ]);
-
-        return FlutterHelper::success([
+        return Helper::success([
             'author' => [
                 'id' => $author->id,
                 'name_ar' => $author->name_ar,
@@ -95,16 +85,8 @@ class AuthorController extends Controller
         ]);
 
         $author = Author::findOrFail($validated['author_id']);
+        (new AuthorService())->deleteAuthor($author);
 
-        if ($author->books()->exists()) {
-            return FlutterHelper::error(
-                'Cannot delete author because they have existing books.',
-                409
-            );
-        }
-
-        $author->delete();
-
-        return FlutterHelper::success([], 'Author deleted successfully');
+        return Helper::success([], 'Author deleted successfully');
     }
 }

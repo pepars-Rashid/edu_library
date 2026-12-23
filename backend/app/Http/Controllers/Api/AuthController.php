@@ -1,10 +1,10 @@
 <?php
 
-namespace App\Http\Controllers\Api\Flutter;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Services\Flutter\AuthService;
-use App\Support\FlutterHelper;
+use App\Services\AuthService;
+use App\Support\Helper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -14,31 +14,31 @@ class AuthController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:50'],
-            'phone' => FlutterHelper::phoneRules(true),
+            'phone' => Helper::phoneRules(true),
             'password' => ['required', 'string', 'min:6'],
-        ], FlutterHelper::phoneMessages());
+        ], Helper::phoneMessages());
 
         $result = (new AuthService())->signup($validated);
 
-        return FlutterHelper::success($result, 'Account created successfully', 201);
+        return Helper::success($result, 'Account created successfully', 201);
     }
 
     public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'phone' => FlutterHelper::phoneRules(),
+            'phone' => Helper::phoneRules(),
             'password' => ['required', 'string'],
-        ], FlutterHelper::phoneMessages());
+        ], Helper::phoneMessages());
 
         $result = (new AuthService())->login($validated);
 
-        return FlutterHelper::success($result, 'Logged in successfully');
+        return Helper::success($result, 'Logged in successfully');
     }
 
     public function logout(Request $request): JsonResponse
     {
         (new AuthService())->logout($request->user());
 
-        return FlutterHelper::success([], 'Logged out successfully');
+        return Helper::success([], 'Logged out successfully');
     }
 }

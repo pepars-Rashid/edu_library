@@ -1,9 +1,9 @@
 <?php
 
-namespace App\DTOs\Flutter;
+namespace App\DTOs;
 
 use App\Models\Book;
-use App\Support\FlutterHelper;
+use App\Support\Helper;
 
 class BookDTO
 {
@@ -14,6 +14,7 @@ class BookDTO
         public string $name,
         public ?string $description,
         public float $price,
+        public int $quantity,
         public bool $isActive,
         public ?CategoryDTO $category,
         public ?AuthorDTO $author = null
@@ -34,9 +35,10 @@ class BookDTO
             (int) $book->id,
             (int) $book->author_id,
             (int) $book->category_id,
-            (string) FlutterHelper::localized($book, 'name', $language),
-            FlutterHelper::localized($book, 'description', $language),
+            (string) Helper::localized($book, 'name', $language),
+            Helper::localized($book, 'description', $language),
             (float) $book->price,
+            (int) $book->quantity,
             (bool) $book->is_active,
             $category,
             $author
@@ -52,6 +54,7 @@ class BookDTO
             'name' => $this->name,
             'description' => $this->description,
             'price' => $this->price,
+            'quantity' => $this->quantity,
             'is_active' => $this->isActive,
             'category' => $this->category?->toArray(),
         ];

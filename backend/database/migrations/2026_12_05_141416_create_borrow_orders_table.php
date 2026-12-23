@@ -12,7 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->unsignedTinyInteger('status')->default(1); // 1: Preparing
-            $table->dateTime('due_date');
+            $table->date('due_date')->nullable();
             $table->boolean('is_paid')->default(false);
             $table->dateTime('reserved_at');
             $table->dateTime('picked_up_at')->nullable();

@@ -1,36 +1,36 @@
+# Edu Library - Admin / Dashboard API tests
+# Base URL is unified: http://127.0.0.1:8000/api
+# Run the Login requests first; tokens and created record IDs are captured automatically.
+# If your REST Client does not support response variables, paste raw values into the variables below.
+
 @baseUrl = http://127.0.0.1:8000/api
-@dashboardUrl = {{baseUrl}}/dashboard
-@authUrl = {{baseUrl}}/flutter
-@lang = ar
+@lang = en
 
 @adminPhone = 0900000001
 @adminPassword = password
 @userPhone = 0900000000
 @userPassword = password
 
-# Paste the tokens returned by the Login requests below
-@adminToken = paste-admin-token-here
-@userToken = paste-user-token-here
+@adminToken = {{adminLogin.response.body.$.token}}
+@userToken = {{userLogin.response.body.$.token}}
 
-# Adjust these IDs after creating new records if needed
 @bookId = 1
-@bookCopyId = 1
-@orderId = 1
-@categoryId = 1
 @authorId = 1
-@newBookId = 11
-@newCategoryId = 6
-@newAuthorId = 9
-@newCopyId = 24
+@categoryId = 1
+
+@newBookId = {{bookWrite.response.body.$.book.book_id}}
+@zeroBookId = {{zeroBookWrite.response.body.$.book.book_id}}
+@newCategoryId = {{categoryWrite.response.body.$.category.id}}
+@newAuthorId = {{authorWrite.response.body.$.author.id}}
+@orderId = {{createOrder.response.body.$.order.order_id}}
 
 ###############################################################################
 # 1) AUTH - get tokens
-# Admin is created by AdminSeeder: php artisan db:seed --class=AdminSeeder
 ###############################################################################
 
-### Login as admin (role = 2) -> copy token into @adminToken
+### 1a. Login as seeded admin (role = 2)
 # @name adminLogin
-POST {{authUrl}}/login
+POST {{baseUrl}}/login
 Accept: application/json
 Accept-Language: {{lang}}
 Content-Type: application/json
@@ -40,9 +40,9 @@ Content-Type: application/json
   "password": "{{adminPassword}}"
 }
 
-### Login as normal user (role = 1) -> copy token into @userToken
+### 1b. Login as seeded normal user (role = 1)
 # @name userLogin
-POST {{authUrl}}/login
+POST {{baseUrl}}/login
 Accept: application/json
 Accept-Language: {{lang}}
 Content-Type: application/json
@@ -52,8 +52,8 @@ Content-Type: application/json
   "password": "{{userPassword}}"
 }
 
-### Signup normal user (must always create role = 1, never admin)
-POST {{authUrl}}/signup
+### 1c. Signup normal user (always creates role = 1) -> 201
+POST {{baseUrl}}/signup
 Accept: application/json
 Accept-Language: {{lang}}
 Content-Type: application/json
@@ -65,50 +65,89 @@ Content-Type: application/json
 }
 
 ###############################################################################
-# 2) AUTH / AUTHORIZATION CHECKS
+# 2) AUTHORIZATION CHECKS
 ###############################################################################
 
-### Unauthenticated books/read -> 401 {"success":false,"message":"Unauthenticated"}
-GET {{dashboardUrl}}/books/read
+### 2a. Unauthenticated admin route -> 401
+GET {{baseUrl}}/books/read
 Accept: application/json
 
-### Normal user books/read -> 403 {"success":false,"message":"Forbidden: Admin access required"}
-GET {{dashboardUrl}}/books/read
+### 2b. Normal user books/read -> 403
+GET {{baseUrl}}/books/read
 Accept: application/json
 Authorization: Bearer {{userToken}}
 
-### Normal user users/read -> 403
-GET {{dashboardUrl}}/users/read
+### 2c. Normal user users/read -> 403
+GET {{baseUrl}}/users/read
+Accept: application/json
+Authorization: Bearer {{userToken}}
+
+### 2d. Normal user admin orders read -> 403
+GET {{baseUrl}}/admin/orders/read
 Accept: application/json
 Authorization: Bearer {{userToken}}
 
 ###############################################################################
-# 3) BOOKS
+# 3) CREATE A USER ORDER (to test admin order management + book history)
 ###############################################################################
 
-### Books read - all books (active + inactive), bilingual fields + copy counts
-GET {{dashboardUrl}}/books/read
+### 3a. User creates an order -> 201 (Preparing, stock not deducted)
+# @name createOrder
+POST {{baseUrl}}/orders/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "due_date": "2027-02-01",
+  "items": [
+    {
+      "book_id": {{bookId}},
+      "quantity": 1,
+      "due_date": "2027-02-05"
+    }
+  ]
+}
+
+### 3b. User order read -> 200
+GET {{baseUrl}}/orders/read?order_id={{orderId}}
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{userToken}}
+
+###############################################################################
+# 4) BOOKS (quantity replaces book_copies)
+###############################################################################
+
+### 4a. Books read - all books
+GET {{baseUrl}}/books/read
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Books read - search
-GET {{dashboardUrl}}/books/read?search=Alley
+### 4b. Books read - search
+GET {{baseUrl}}/books/read?search=Alley
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Books read - active only
-GET {{dashboardUrl}}/books/read?is_active=1
+### 4c. Books read - active only
+GET {{baseUrl}}/books/read?is_active=1
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Books read - inactive only
-GET {{dashboardUrl}}/books/read?is_active=0
+### 4d. Books read - inactive only
+GET {{baseUrl}}/books/read?is_active=0
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Books write - creates book + 2 copies, returns bilingual fields -> 201
+### 4e. Books read - available only (quantity > 0)
+GET {{baseUrl}}/books/read?available_only=1
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4f. Books write - quantity = 2 -> 201
 # @name bookWrite
-POST {{dashboardUrl}}/books/write
+POST {{baseUrl}}/books/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -121,19 +160,19 @@ Authorization: Bearer {{adminToken}}
   "price": 25.5,
   "author_id": {{authorId}},
   "category_id": {{categoryId}},
-  "is_active": true,
-  "copies_count": 2
+  "quantity": 2,
+  "is_active": true
 }
 
-### Books write - omitted copies_count defaults to 1 copy -> 201
-POST {{dashboardUrl}}/books/write
+### 4g. Books write - omitted quantity defaults to 1 -> 201
+POST {{baseUrl}}/books/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
-  "name_ar": "كتاب بدون عدد نسخ",
-  "name_en": "Book With Default Copy",
+  "name_ar": "كتاب بدون كمية",
+  "name_en": "Book With Default Quantity",
   "description_ar": "وصف",
   "description_en": "Description",
   "price": 10,
@@ -141,25 +180,26 @@ Authorization: Bearer {{adminToken}}
   "category_id": {{categoryId}}
 }
 
-### Books write - copies_count = 0 allowed -> 201
-POST {{dashboardUrl}}/books/write
+### 4h. Books write - quantity = 0 explicitly allowed -> 201
+# @name zeroBookWrite
+POST {{baseUrl}}/books/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
-  "name_ar": "كتاب بدون نسخ",
-  "name_en": "Book With Zero Copies",
+  "name_ar": "كتاب بدون نسخ متاحة",
+  "name_en": "Book With Zero Quantity",
   "description_ar": "وصف",
   "description_en": "Description",
   "price": 10,
   "author_id": {{authorId}},
   "category_id": {{categoryId}},
-  "copies_count": 0
+  "quantity": 0
 }
 
-### Books write - validation error: missing required description_en -> 422
-POST {{dashboardUrl}}/books/write
+### 4i. Books write - validation error: missing description_en -> 422
+POST {{baseUrl}}/books/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -173,24 +213,8 @@ Authorization: Bearer {{adminToken}}
   "category_id": {{categoryId}}
 }
 
-### Books write - validation error: description_ar > 1000 chars -> 422
-POST {{dashboardUrl}}/books/write
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "name_ar": "كتاب",
-  "name_en": "Book",
-  "description_ar": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-  "description_en": "Description",
-  "price": 10,
-  "author_id": {{authorId}},
-  "category_id": {{categoryId}}
-}
-
-### Books update - rename + deactivate (check copy into @newBookId) -> 200
-PUT {{dashboardUrl}}/books/update
+### 4j. Books update - rename + quantity = 0 allowed -> 200
+PUT {{baseUrl}}/books/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -198,16 +222,29 @@ Authorization: Bearer {{adminToken}}
 {
   "book_id": {{newBookId}},
   "name_en": "Dashboard Test Book Updated",
+  "quantity": 0,
   "is_active": false
 }
 
-### Books read - inactive books should include updated book
-GET {{dashboardUrl}}/books/read?is_active=0
+### 4k. Books update - quantity back to 5 -> 200
+PUT {{baseUrl}}/books/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "book_id": {{newBookId}},
+  "quantity": 5,
+  "is_active": true
+}
+
+### 4l. Books read - inactive books should include updated book check
+GET {{baseUrl}}/books/read?is_active=0
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Books update - missing book -> 422
-PUT {{dashboardUrl}}/books/update
+### 4m. Books update - missing book -> 422
+PUT {{baseUrl}}/books/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -217,8 +254,8 @@ Authorization: Bearer {{adminToken}}
   "name_en": "Nope"
 }
 
-### Books delete - book with borrowing history -> 409 clear message
-POST {{dashboardUrl}}/books/delete
+### 4n. Books delete - book with borrowing history -> 409 (suggest is_active=false)
+POST {{baseUrl}}/books/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -227,8 +264,8 @@ Authorization: Bearer {{adminToken}}
   "book_id": {{bookId}}
 }
 
-### Books delete - new book without borrowing history -> 200
-POST {{dashboardUrl}}/books/delete
+### 4o. Books delete - new book without borrowing history -> 200
+POST {{baseUrl}}/books/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -237,97 +274,91 @@ Authorization: Bearer {{adminToken}}
   "book_id": {{newBookId}}
 }
 
-###############################################################################
-# 4) BOOK COPIES
-###############################################################################
-
-### Copies read - list copies for a book with is_available
-GET {{dashboardUrl}}/copies/read?book_id={{bookId}}
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### Copies read - missing book_id -> 422
-GET {{dashboardUrl}}/copies/read
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### Copies write - add 2 copies (use book_id = 2 so copies do not collide) -> 201
-# @name copyWrite
-POST {{dashboardUrl}}/copies/write
+### 4p. Books delete - zero-quantity book without history -> 200
+POST {{baseUrl}}/books/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
-  "book_id": 2,
-  "count": 2,
-  "acquired_date": "2026-01-15"
-}
-
-### Copies write - count = 0 -> 422
-POST {{dashboardUrl}}/copies/write
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "book_id": 2,
-  "count": 0
-}
-
-### Copies delete - copy with borrowing history -> 409
-POST {{dashboardUrl}}/copies/delete
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "copy_id": {{bookCopyId}}
-}
-
-### Copies delete - new copy without history -> 200
-POST {{dashboardUrl}}/copies/delete
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "copy_id": {{newCopyId}}
+  "book_id": {{zeroBookId}}
 }
 
 ###############################################################################
-# 5) ORDERS
-# Status values: 1=Preparing, 2=Received, 3=Completed, 4=Cancelled
-# Names are case-insensitive: preparing, received, completed, cancelled
+# 5) ORDERS - ADMIN READ + STATUS LIFECYCLE
+# Statuses: 1=Preparing | 2=Received | 3=Completed (no Cancelled)
 ###############################################################################
 
-### Orders read - all users' orders with user info
-GET {{dashboardUrl}}/orders/read
+### 5a. Admin orders read - all users' orders with user info
+GET {{baseUrl}}/admin/orders/read
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Orders read - filter by numeric status
-GET {{dashboardUrl}}/orders/read?status=1
+### 5b. Admin orders read - filter by numeric status
+GET {{baseUrl}}/admin/orders/read?status=1
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Orders read - filter by enum name
-GET {{dashboardUrl}}/orders/read?status=preparing
+### 5c. Admin orders read - filter by enum name
+GET {{baseUrl}}/admin/orders/read?status=preparing
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Orders read - case-insensitive enum name
-GET {{dashboardUrl}}/orders/read?status=RECEIVED
+### 5d. Admin orders read - case-insensitive enum name
+GET {{baseUrl}}/admin/orders/read?status=RECEIVED
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Orders read - invalid status -> 422 success:false
-GET {{dashboardUrl}}/orders/read?status=bogus
+### 5e. Admin orders read - single order by order_id
+GET {{baseUrl}}/admin/orders/read?order_id={{orderId}}
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Orders update - valid numeric status -> 200
-PUT {{dashboardUrl}}/orders/update
+### 5f. Admin orders read - invalid status -> 422 success:false
+GET {{baseUrl}}/admin/orders/read?status=bogus
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 5g. Admin orders read - removed "cancelled" filter -> 422 success:false
+GET {{baseUrl}}/admin/orders/read?status=cancelled
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 5h. Orders update - invalid status 4 -> 422 success:false
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 4
+}
+
+### 5i. Orders update - removed "cancelled" status -> 422 success:false
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": "cancelled"
+}
+
+### 5j. Orders update - Preparing -> Completed directly -> 422 success:false
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 3
+}
+
+### 5k. Orders update - valid numeric status: Preparing -> Received -> 200 (stock deducted)
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -337,8 +368,60 @@ Authorization: Bearer {{adminToken}}
   "status": 2
 }
 
-### Orders update - valid enum name -> 200
-PUT {{dashboardUrl}}/orders/update
+### 5l. Books read - verify book 1 quantity deducted (seed 3 -> 2)
+GET {{baseUrl}}/books/read?search=Alley
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 5m. Orders update - same Received status + is_paid toggle -> 200 (no double deduction)
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 2,
+  "is_paid": true
+}
+
+### 5n. Orders update - normal user tries status -> 403
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 3
+}
+
+### 5o. Orders update - edit items while Received -> 400
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "order_id": {{orderId}},
+  "items": [
+    { "book_id": {{bookId}}, "quantity": 1 }
+  ]
+}
+
+### 5p. Orders update - backward transition Received -> Preparing -> 400
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 1
+}
+
+### 5q. Orders update - Received -> Completed using enum name -> 200 (stock restored)
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -348,30 +431,36 @@ Authorization: Bearer {{adminToken}}
   "status": "completed"
 }
 
-### Orders update - invalid status -> 422 success:false
-PUT {{dashboardUrl}}/orders/update
+### 5r. Books read - verify book 1 quantity restored (seed: 3 -> 2 -> 3)
+GET {{baseUrl}}/books/read?search=Alley
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 5s. Orders update - Completed -> Completed with is_paid=false -> 200 (idempotent)
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
   "order_id": {{orderId}},
-  "status": "bogus"
+  "status": 3,
+  "is_paid": false
 }
 
-### Orders update - removed/non-existent status "returned" -> 422 success:false
-PUT {{dashboardUrl}}/orders/update
+### 5t. Orders update - backward transition Completed -> Received -> 400
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
 
 {
   "order_id": {{orderId}},
-  "status": "returned"
+  "status": 2
 }
 
-### Orders update - missing order -> 422
-PUT {{dashboardUrl}}/orders/update
+### 5u. Orders update - missing order -> 422
+PUT {{baseUrl}}/orders/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -385,14 +474,19 @@ Authorization: Bearer {{adminToken}}
 # 6) CATEGORIES
 ###############################################################################
 
-### Categories read - English sort
-GET {{dashboardUrl}}/categories/read?locale=en
+### 6a. Categories read - English sort
+GET {{baseUrl}}/categories/read?locale=en
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Categories write - active category -> 201
+### 6b. Categories read - search
+GET {{baseUrl}}/categories/read?locale=en&search=Nov
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 6c. Categories write - active category -> 201
 # @name categoryWrite
-POST {{dashboardUrl}}/categories/write
+POST {{baseUrl}}/categories/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -403,8 +497,8 @@ Authorization: Bearer {{adminToken}}
   "is_active": true
 }
 
-### Categories write - inactive category -> 201
-POST {{dashboardUrl}}/categories/write
+### 6d. Categories write - inactive category -> 201
+POST {{baseUrl}}/categories/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -415,8 +509,8 @@ Authorization: Bearer {{adminToken}}
   "is_active": false
 }
 
-### Categories write - name > 20 chars -> 422
-POST {{dashboardUrl}}/categories/write
+### 6e. Categories write - name > 20 chars -> 422
+POST {{baseUrl}}/categories/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -426,8 +520,8 @@ Authorization: Bearer {{adminToken}}
   "name_en": "Category Name That Is Too Long"
 }
 
-### Categories update - rename + activate -> 200
-PUT {{dashboardUrl}}/categories/update
+### 6f. Categories update - rename + activate -> 200
+PUT {{baseUrl}}/categories/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -438,8 +532,8 @@ Authorization: Bearer {{adminToken}}
   "is_active": true
 }
 
-### Categories delete - category with books -> 409 clear message
-POST {{dashboardUrl}}/categories/delete
+### 6g. Categories delete - category with books -> 409 clear message
+POST {{baseUrl}}/categories/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -448,8 +542,8 @@ Authorization: Bearer {{adminToken}}
   "category_id": {{categoryId}}
 }
 
-### Categories delete - new empty category -> 200
-POST {{dashboardUrl}}/categories/delete
+### 6h. Categories delete - new empty category -> 200
+POST {{baseUrl}}/categories/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -459,51 +553,22 @@ Authorization: Bearer {{adminToken}}
 }
 
 ###############################################################################
-# 7) USERS
+# 7) AUTHORS
 ###############################################################################
 
-### Users read - all users (real name column)
-GET {{dashboardUrl}}/users/read
+### 7a. Authors read - English sort
+GET {{baseUrl}}/authors/read?locale=en
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Users read - search by name
-GET {{dashboardUrl}}/users/read?search=Test
+### 7b. Authors read - search
+GET {{baseUrl}}/authors/read?locale=en&search=Orwell
 Accept: application/json
 Authorization: Bearer {{adminToken}}
 
-### Users read - search by phone
-GET {{dashboardUrl}}/users/read?search=0900000001
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### Users read - filter admins only (role = 2)
-GET {{dashboardUrl}}/users/read?role=2
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### Users read - filter normal users only (role = 1)
-GET {{dashboardUrl}}/users/read?role=1
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### Users read - invalid role -> 422
-GET {{dashboardUrl}}/users/read?role=99
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-###############################################################################
-# 8) AUTHORS
-###############################################################################
-
-### Authors read - English sort
-GET {{dashboardUrl}}/authors/read?locale=en
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### Authors write - valid author -> 201
+### 7c. Authors write - valid author -> 201
 # @name authorWrite
-POST {{dashboardUrl}}/authors/write
+POST {{baseUrl}}/authors/write
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -515,21 +580,8 @@ Authorization: Bearer {{adminToken}}
   "bio_en": "English bio for test author"
 }
 
-### Authors write - bio > 1000 chars -> 422
-POST {{dashboardUrl}}/authors/write
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "name_ar": "مؤلف",
-  "name_en": "Author",
-  "bio_ar": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-  "bio_en": "bio"
-}
-
-### Authors update - rename + bio -> 200
-PUT {{dashboardUrl}}/authors/update
+### 7d. Authors update - rename + bio -> 200
+PUT {{baseUrl}}/authors/update
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -540,8 +592,8 @@ Authorization: Bearer {{adminToken}}
   "bio_en": "Updated English bio"
 }
 
-### Authors delete - author with books -> 409 clear message
-POST {{dashboardUrl}}/authors/delete
+### 7e. Authors delete - author with books -> 409 clear message
+POST {{baseUrl}}/authors/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -550,8 +602,8 @@ Authorization: Bearer {{adminToken}}
   "author_id": {{authorId}}
 }
 
-### Authors delete - new empty author -> 200
-POST {{dashboardUrl}}/authors/delete
+### 7f. Authors delete - new empty author -> 200
+POST {{baseUrl}}/authors/delete
 Accept: application/json
 Content-Type: application/json
 Authorization: Bearer {{adminToken}}
@@ -559,3 +611,37 @@ Authorization: Bearer {{adminToken}}
 {
   "author_id": {{newAuthorId}}
 }
+
+###############################################################################
+# 8) USERS
+###############################################################################
+
+### 8a. Users read - all users
+GET {{baseUrl}}/users/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 8b. Users read - search by name
+GET {{baseUrl}}/users/read?search=Test
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 8c. Users read - search by phone
+GET {{baseUrl}}/users/read?search=0900000001
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 8d. Users read - filter admins only (role = 2)
+GET {{baseUrl}}/users/read?role=2
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 8e. Users read - filter normal users only (role = 1)
+GET {{baseUrl}}/users/read?role=1
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 8f. Users read - invalid role -> 422
+GET {{baseUrl}}/users/read?role=99
+Accept: application/json
+Authorization: Bearer {{adminToken}}

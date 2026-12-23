@@ -16,16 +16,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $description_ar
  * @property string $description_en
  * @property string $price
+ * @property int $quantity
  * @property bool $is_active
  * @property \Illuminate\Support\Carbon|null $created_at
  * @property \Illuminate\Support\Carbon|null $updated_at
  *
  * @property-read Author $author
  * @property-read Category $category
- * @property-read \Illuminate\Database\Eloquent\Collection<int, BookCopy> $copies
+ * @property-read \Illuminate\Database\Eloquent\Collection<int, BorrowingItem> $borrowingItems
  * @property-read \Illuminate\Database\Eloquent\Collection<int, User> $favoritedByUsers
  */
-
 class Book extends Model
 {
     protected $fillable = [
@@ -36,11 +36,13 @@ class Book extends Model
         'description_ar',
         'description_en',
         'price',
+        'quantity',
         'is_active',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
+        'quantity' => 'integer',
         'is_active' => 'boolean',
     ];
 
@@ -54,9 +56,9 @@ class Book extends Model
         return $this->belongsTo(Category::class);
     }
 
-    public function copies(): HasMany
+    public function borrowingItems(): HasMany
     {
-        return $this->hasMany(BookCopy::class);
+        return $this->hasMany(BorrowingItem::class);
     }
 
     public function favoritedByUsers(): BelongsToMany

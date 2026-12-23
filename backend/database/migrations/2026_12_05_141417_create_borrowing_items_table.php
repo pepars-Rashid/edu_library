@@ -11,9 +11,10 @@ return new class extends Migration
         Schema::create('borrowing_items', function (Blueprint $table) {
             $table->id();
             $table->foreignId('borrow_order_id')->constrained()->cascadeOnDelete();
-            $table->foreignId('book_copy_id')->constrained()->restrictOnDelete();
+            $table->foreignId('book_id')->constrained()->restrictOnDelete();
+            $table->unsignedInteger('quantity')->default(1);
             $table->decimal('borrow_price', 18, 2);
-            $table->unsignedTinyInteger('status')->default(1); // 1: Reserved
+            $table->date('due_date')->nullable();
             $table->timestamps();
         });
     }

@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Services\Flutter;
+namespace App\Services;
 
-use App\DTOs\Flutter\BookDTO;
+use App\DTOs\BookDTO;
 use App\Exceptions\ApiException;
 use App\Models\Book;
 use App\Models\User;

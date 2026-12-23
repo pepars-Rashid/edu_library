@@ -1,11 +1,11 @@
 <?php
 
-namespace App\Http\Controllers\Api\Dashboard;
+namespace App\Http\Controllers\Api;
 
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Support\FlutterHelper;
+use App\Support\Helper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -19,7 +19,7 @@ class UserController extends Controller
             'search' => ['nullable', 'string'],
         ]);
 
-        $language = FlutterHelper::language($request);
+        $language = Helper::language($request);
 
         $query = User::query();
 
@@ -40,7 +40,7 @@ class UserController extends Controller
             ->orderBy('id')
             ->get();
 
-        return FlutterHelper::success([
+        return Helper::success([
             'language' => $language,
             'users' => $users->toArray(),
         ]);

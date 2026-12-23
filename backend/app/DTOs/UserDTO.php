@@ -1,6 +1,6 @@
 <?php
 
-namespace App\DTOs\Flutter;
+namespace App\DTOs;
 
 use App\Enums\UserRole;
 use App\Models\User;

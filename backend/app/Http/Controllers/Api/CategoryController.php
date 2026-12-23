@@ -1,33 +1,52 @@
 <?php
 
-namespace App\Http\Controllers\Api\Dashboard;
+namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Category;
-use App\Support\FlutterHelper;
+use App\Services\CategoryService;
+use App\Support\Helper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 class CategoryController extends Controller
 {
+    public function index(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'search' => ['nullable', 'string'],
+            'name' => ['nullable', 'string'],
+            'query' => ['nullable', 'string'],
+        ]);
+
+        $language = Helper::language($request);
+        $search = $validated['search'] ?? $validated['name'] ?? $validated['query'] ?? null;
+        $categories = (new CategoryService())->getAllCategories($language, $search);
+
+        return Helper::success([
+            'language' => $language,
+            'categories' => $categories,
+        ]);
+    }
+
     public function read(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'locale' => ['nullable', 'string'],
+            'search' => ['nullable', 'string'],
         ]);
 
         $locale = $validated['locale'] ?? 'en';
-        $language = FlutterHelper::language($request);
+        $language = Helper::language($request);
 
-        $categories = Category::when($locale === 'ar', function ($q) {
-            $q->orderBy('name_ar');
-        })->when($locale !== 'ar', function ($q) {
-            $q->orderBy('name_en');
-        })->get(['id', 'name_ar', 'name_en', 'is_active']);
+        $categories = (new CategoryService())->listAdminCategories(
+            $validated['search'] ?? null,
+            $locale
+        );
 
-        return FlutterHelper::success([
+        return Helper::success([
             'language' => $language,
-            'categories' => $categories->toArray(),
+            'categories' => $categories,
         ]);
     }
 
@@ -39,15 +58,9 @@ class CategoryController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $category = Category::create([
-            'name_ar' => $validated['name_ar'],
-            'name_en' => $validated['name_en'],
-            'is_active' => array_key_exists('is_active', $validated) && $validated['is_active'] !== null
-                ? filter_var($validated['is_active'], FILTER_VALIDATE_BOOLEAN)
-                : true,
-        ]);
+        $category = (new CategoryService())->createCategory($validated);
 
-        return FlutterHelper::success([
+        return Helper::success([
             'category' => [
                 'id' => $category->id,
                 'name_ar' => $category->name_ar,
@@ -67,16 +80,9 @@ class CategoryController extends Controller
         ]);
 
         $category = Category::findOrFail($validated['category_id']);
+        $category = (new CategoryService())->updateCategory($category, $validated);
 
-        $category->update([
-            'name_ar' => $validated['name_ar'] ?? $category->name_ar,
-            'name_en' => $validated['name_en'] ?? $category->name_en,
-            'is_active' => array_key_exists('is_active', $validated) && $validated['is_active'] !== null
-                ? filter_var($validated['is_active'], FILTER_VALIDATE_BOOLEAN)
-                : $category->is_active,
-        ]);
-
-        return FlutterHelper::success([
+        return Helper::success([
             'category' => [
                 'id' => $category->id,
                 'name_ar' => $category->name_ar,
@@ -93,16 +99,8 @@ class CategoryController extends Controller
         ]);
 
         $category = Category::findOrFail($validated['category_id']);
+        (new CategoryService())->deleteCategory($category);
 
-        if ($category->books()->exists()) {
-            return FlutterHelper::error(
-                'Cannot delete category because it has existing books.',
-                409
-            );
-        }
-
-        $category->delete();
-
-        return FlutterHelper::success([], 'Category deleted successfully');
+        return Helper::success([], 'Category deleted successfully');
     }
 }
