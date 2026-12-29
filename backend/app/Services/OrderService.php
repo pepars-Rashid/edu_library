@@ -89,6 +89,12 @@ class OrderService
             foreach ($items as $item) {
                 $book = $books->get($item['book_id']);
                 $dueDate = $this->resolveDueDate($reservedDate, $rootDueDate, $item['due_date']);
+                $this->assertNotBefore(
+                    $dueDate,
+                    $reservedDate,
+                    'items.'.$item['index'].'.due_date',
+                    'due_date must not be before reserved_at date'
+                );
                 $priceCents = Helper::toCents($book->price);
                 $totalCents += $priceCents;
 
@@ -182,12 +188,6 @@ class OrderService
             $books = $this->lockBooks([$bookId]);
             $this->assertBooksAvailable($books, [['index' => 0, 'book_id' => $bookId]], $language);
 
-            $book = $books->get($bookId);
-            $costCents = Helper::toCents($book->price);
-            $this->assertSufficientDeposit($user, $costCents);
-            $this->chargeDeposit($user, $costCents);
-            $this->reserveBook($book);
-
             $reservedDate = $order->reserved_at
                 ? $order->reserved_at->copy()->startOfDay()
                 : now()->startOfDay();
@@ -203,6 +203,12 @@ class OrderService
             }
             $rootDueDate = $order->due_date ? $order->due_date->copy()->startOfDay() : null;
             $dueDate = $this->resolveDueDate($reservedDate, $rootDueDate, $itemDueDate);
+
+            $book = $books->get($bookId);
+            $costCents = Helper::toCents($book->price);
+            $this->assertSufficientDeposit($user, $costCents);
+            $this->chargeDeposit($user, $costCents);
+            $this->reserveBook($book);
 
             BorrowingItem::create([
                 'borrow_order_id' => $order->id,
