@@ -1,0 +1,89 @@
+# Edu Library - Admin Users & Deposit Recharge
+# Recharge regular users when they pay in person at the library. Admin deposit is always null.
+
+@baseUrl = http://127.0.0.1:8000/api
+@adminPhone = 0900000001
+@adminPassword = password
+@userPhone = 0900000000
+@userPassword = password
+@adminToken = {{adminLogin.response.body.$.token}}
+@userToken = {{userLogin.response.body.$.token}}
+
+@userId = 2
+@adminUserId = 1
+
+### 1. Login as admin
+# @name adminLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### 2. Login as regular user
+# @name userLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
+}
+
+### 3. Users read - includes deposit (null for admins, numeric for regular users)
+GET {{baseUrl}}/users/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4. Users read - filter regular users / search
+GET {{baseUrl}}/users/read?role=1&search=Ahmad
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 5. Recharge a regular user's deposit -> 200
+POST {{baseUrl}}/users/recharge
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "user_id": {{userId}},
+  "amount": 150.50
+}
+
+### 6. Recharge an admin -> 422 (admin deposit must stay null)
+POST {{baseUrl}}/users/recharge
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "user_id": {{adminUserId}},
+  "amount": 100
+}
+
+### 7. Recharge with invalid amount -> 422
+POST {{baseUrl}}/users/recharge
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "user_id": {{userId}},
+  "amount": 0
+}
+
+### 8. Regular user cannot recharge -> 403
+POST {{baseUrl}}/users/recharge
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{userToken}}
+
+{
+  "user_id": {{userId}},
+  "amount": 10
+}

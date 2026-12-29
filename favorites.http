@@ -1,0 +1,71 @@
+# Edu Library - Favorites
+
+@baseUrl = http://127.0.0.1:8000/api
+@lang = en
+@userPhone = 0900000000
+@userPassword = password
+@token = {{userLogin.response.body.$.token}}
+
+@bookId = 1
+
+### 1. Login to get a user token
+# @name userLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
+}
+
+### 2. Add favorite -> 200
+POST {{baseUrl}}/favorite/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "book_id": {{bookId}}
+}
+
+### 3. Add duplicate favorite -> 409
+POST {{baseUrl}}/favorite/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "book_id": {{bookId}}
+}
+
+### 4. List favorites
+GET {{baseUrl}}/favorite
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 5. Remove favorite -> 200
+POST {{baseUrl}}/favorite/delete
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "book_id": {{bookId}}
+}
+
+### 6. Remove favorite that is not listed -> 404
+POST {{baseUrl}}/favorite/delete
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "book_id": {{bookId}}
+}

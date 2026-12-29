@@ -32,6 +32,7 @@ class AuthService
                     'phone' => $phone,
                     'password' => Hash::make((string) $data['password']),
                     'role' => UserRole::User,
+                    'deposit' => 0,
                 ]);
 
                 return $this->buildAuthResult($user);
@@ -52,7 +53,7 @@ class AuthService
         $phone = (string) $data['phone'];
         $user = User::where('phone', $phone)->first();
 
-        if (!$user || !Hash::check((string) $data['password'], $user->password)) {
+        if (! $user || ! Hash::check((string) $data['password'], $user->password)) {
             throw new ApiException('Invalid phone or password', 401);
         }
 

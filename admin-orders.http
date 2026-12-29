@@ -1,0 +1,115 @@
+# Edu Library - Admin Orders & Returns
+# Books are deducted from active_quantity at order acceptance.
+# Returning an item sets is_returned = true and releases active_quantity / borrowed_quantity.
+# Once all items in an order are returned, status becomes Completed (3).
+
+@baseUrl = http://127.0.0.1:8000/api
+@adminPhone = 0900000001
+@adminPassword = password
+@adminToken = {{adminLogin.response.body.$.token}}
+
+@orderId = 1
+@itemId = 1
+@secondItemId = 2
+
+### 1. Login as admin
+# @name adminLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### 2. Admin orders read - all users' orders
+GET {{baseUrl}}/admin/orders/read
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 3. Admin orders read - single order by order_id
+GET {{baseUrl}}/admin/orders/read?order_id={{orderId}}
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4. Admin orders read - filter by status (1=Preparing, 2=Received, 3=Completed)
+GET {{baseUrl}}/admin/orders/read?status=received
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 5. Mark order Received (Preparing -> 2) -> 200 (quantities already deducted at creation)
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 2
+}
+
+### 6. Return one item by item_id -> 200 (releases that book, order stays Received)
+POST {{baseUrl}}/orders/items/return
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "item_id": {{itemId}}
+}
+
+### 7. Return multiple specific items -> 200
+POST {{baseUrl}}/orders/return
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "item_ids": [{{itemId}}, {{secondItemId}}]
+}
+
+### 8. Return whole order at once -> 200 (sets is_returned for all, status -> 3 when all returned)
+POST {{baseUrl}}/orders/return
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}}
+}
+
+### 9. Setting status = Completed before all items are returned -> 422
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 3
+}
+
+### 10. Invalid status -> 422
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": "cancelled"
+}
+
+### 11. Backward transition (Received -> Preparing) -> 400
+PUT {{baseUrl}}/orders/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "order_id": {{orderId}},
+  "status": 1
+}

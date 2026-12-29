@@ -28,6 +28,7 @@ class DatabaseSeeder extends Seeder
                 'name' => 'Test User',
                 'password' => Hash::make('password'),
                 'role' => UserRole::User,
+                'deposit' => 0,
             ]
         );
 
@@ -220,6 +221,8 @@ class DatabaseSeeder extends Seeder
                     'description_en' => $data['description_en'],
                     'price' => $data['price'],
                     'quantity' => $data['quantity'],
+                    'active_quantity' => $data['quantity'],
+                    'borrowed_quantity' => 0,
                     'is_active' => true,
                 ]
             );

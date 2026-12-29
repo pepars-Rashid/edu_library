@@ -13,7 +13,7 @@ class BookService
     {
         return Book::with(['category'])
             ->where('is_active', true)
-            ->when($availableOnly, fn ($q) => $q->where('quantity', '>', 0))
+            ->when($availableOnly, fn ($q) => $q->where('active_quantity', '>', 0))
             ->orderBy('id')
             ->get()
             ->map(fn (Book $book) => BookDTO::fromModel($book, $language)->toArray())
@@ -27,7 +27,7 @@ class BookService
         ?string $categoryName = null,
         bool $availableOnly = false
     ): array {
-        if ($categoryId !== null && !Category::whereKey($categoryId)->exists()) {
+        if ($categoryId !== null && ! Category::whereKey($categoryId)->exists()) {
             throw new ApiException('Category not found', 404);
         }
 
@@ -36,7 +36,7 @@ class BookService
 
         $books = Book::with(['category'])
             ->where('is_active', true)
-            ->when($availableOnly, fn ($q) => $q->where('quantity', '>', 0))
+            ->when($availableOnly, fn ($q) => $q->where('active_quantity', '>', 0))
             ->when($categoryId !== null, fn ($q) => $q->where('category_id', $categoryId))
             ->when($query !== null && $query !== '', function ($q) use ($query) {
                 $term = '%'.$query.'%';
@@ -81,7 +81,7 @@ class BookService
         }
 
         $query->when($isActive !== null, fn ($q) => $q->where('is_active', $isActive));
-        $query->when($availableOnly, fn ($q) => $q->where('quantity', '>', 0));
+        $query->when($availableOnly, fn ($q) => $q->where('active_quantity', '>', 0));
 
         return $query
             ->orderBy('id')
@@ -94,7 +94,7 @@ class BookService
     {
         $book = Book::find($bookId);
 
-        if (!$book) {
+        if (! $book) {
             throw new ApiException('Book not found by ID', 404);
         }
 
@@ -103,9 +103,15 @@ class BookService
 
     public function createAdminBook(array $data): array
     {
-        $quantity = array_key_exists('quantity', $data) && $data['quantity'] !== null
-            ? (int) $data['quantity']
-            : 1;
+        $quantityProvided = array_key_exists('quantity', $data) && $data['quantity'] !== null;
+        $activeProvided = array_key_exists('active_quantity', $data) && $data['active_quantity'] !== null;
+
+        $activeQuantity = $activeProvided
+            ? (int) $data['active_quantity']
+            : ($quantityProvided ? (int) $data['quantity'] : 1);
+        $totalQuantity = $quantityProvided
+            ? max((int) $data['quantity'], $activeQuantity)
+            : $activeQuantity;
 
         $book = Book::create([
             'author_id' => $data['author_id'],
@@ -115,7 +121,9 @@ class BookService
             'description_ar' => $data['description_ar'],
             'description_en' => $data['description_en'],
             'price' => $data['price'],
-            'quantity' => $quantity,
+            'quantity' => $totalQuantity,
+            'active_quantity' => $activeQuantity,
+            'borrowed_quantity' => 0,
             'is_active' => array_key_exists('is_active', $data) && $data['is_active'] !== null
                 ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN)
                 : true,
@@ -126,6 +134,19 @@ class BookService
 
     public function updateAdminBook(Book $book, array $data): array
     {
+        $borrowedQuantity = (int) $book->borrowed_quantity;
+
+        if (array_key_exists('active_quantity', $data) && $data['active_quantity'] !== null) {
+            $activeQuantity = (int) $data['active_quantity'];
+            $totalQuantity = $activeQuantity + $borrowedQuantity;
+        } elseif (array_key_exists('quantity', $data) && $data['quantity'] !== null) {
+            $totalQuantity = max((int) $data['quantity'], $borrowedQuantity);
+            $activeQuantity = $totalQuantity - $borrowedQuantity;
+        } else {
+            $activeQuantity = (int) $book->active_quantity;
+            $totalQuantity = $activeQuantity + $borrowedQuantity;
+        }
+
         $book->update([
             'name_ar' => $data['name_ar'] ?? $book->name_ar,
             'name_en' => $data['name_en'] ?? $book->name_en,
@@ -134,9 +155,9 @@ class BookService
             'price' => $data['price'] ?? $book->price,
             'author_id' => $data['author_id'] ?? $book->author_id,
             'category_id' => $data['category_id'] ?? $book->category_id,
-            'quantity' => array_key_exists('quantity', $data) && $data['quantity'] !== null
-                ? (int) $data['quantity']
-                : $book->quantity,
+            'quantity' => $totalQuantity,
+            'active_quantity' => $activeQuantity,
+            'borrowed_quantity' => $borrowedQuantity,
             'is_active' => array_key_exists('is_active', $data) && $data['is_active'] !== null
                 ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN)
                 : $book->is_active,
@@ -161,7 +182,7 @@ class BookService
     {
         $book = Book::with(['author', 'category'])->find($bookId);
 
-        if (!$book) {
+        if (! $book) {
             throw new ApiException('Book not found by ID', 404);
         }
 
@@ -180,6 +201,8 @@ class BookService
             'description_en' => $book->description_en,
             'price' => (float) $book->price,
             'quantity' => (int) $book->quantity,
+            'active_quantity' => (int) $book->active_quantity,
+            'borrowed_quantity' => (int) $book->borrowed_quantity,
             'is_active' => (bool) $book->is_active,
         ];
     }

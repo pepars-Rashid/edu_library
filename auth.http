@@ -1,0 +1,96 @@
+# Edu Library - Authentication
+# Run the login requests first; tokens are captured from their responses.
+
+@baseUrl = http://127.0.0.1:8000/api
+@lang = en
+
+@userPhone = 0900000000
+@userPassword = password
+@adminPhone = 0900000001
+@adminPassword = password
+
+@token = {{userLogin.response.body.$.token}}
+@adminToken = {{adminLogin.response.body.$.token}}
+
+### 1. Login as seeded regular user (deposit = 0 initially)
+# @name userLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
+}
+
+### 2. Login as seeded admin (deposit = null)
+# @name adminLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### 3. Signup - new regular user initializes deposit = 0 -> 201
+POST {{baseUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Ahmad Test",
+  "phone": "0912365365",
+  "password": "password123"
+}
+
+### 4. Signup - duplicate phone -> 422
+POST {{baseUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Ahmad Duplicate",
+  "phone": "0912365365",
+  "password": "password123"
+}
+
+### 5. Signup - invalid Syrian phone -> 422
+POST {{baseUrl}}/signup
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "name": "Bad Phone",
+  "phone": "09123456",
+  "password": "password123"
+}
+
+### 6. Login - wrong password -> 401
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "wrongpassword"
+}
+
+### 7. Current authenticated user (includes deposit)
+GET {{baseUrl}}/user
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 8. Logout current user -> 200
+POST {{baseUrl}}/logout
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}

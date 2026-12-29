@@ -29,6 +29,15 @@ class UserFactory extends Factory
             'phone' => fake()->unique()->numerify('09########'),
             'password' => static::$password ??= Hash::make('password'),
             'role' => UserRole::User,
+            'deposit' => 0,
         ];
+    }
+
+    public function admin(): static
+    {
+        return $this->state(fn (array $attributes): array => [
+            'role' => UserRole::Admin,
+            'deposit' => null,
+        ]);
     }
 }

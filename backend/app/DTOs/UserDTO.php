@@ -11,9 +11,9 @@ class UserDTO
         public int $userId,
         public string $name,
         public string $phone,
-        public int $role
-    ) {
-    }
+        public int $role,
+        public ?float $deposit
+    ) {}
 
     public static function fromModel(User $user): self
     {
@@ -23,7 +23,8 @@ class UserDTO
             (int) $user->id,
             (string) $user->name,
             (string) $user->phone,
-            $role
+            $role,
+            $user->deposit !== null ? (float) $user->deposit : null
         );
     }
 
@@ -34,6 +35,7 @@ class UserDTO
             'name' => $this->name,
             'phone' => $this->phone,
             'role' => $this->role,
+            'deposit' => $this->deposit,
         ];
     }
 }

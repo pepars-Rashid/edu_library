@@ -1,0 +1,82 @@
+# Edu Library - Catalog (books & categories for borrowers)
+
+@baseUrl = http://127.0.0.1:8000/api
+@lang = en
+@userPhone = 0900000000
+@userPassword = password
+@token = {{userLogin.response.body.$.token}}
+
+@bookId = 1
+@categoryId = 1
+
+### 1. Login to get a user token
+# @name userLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
+}
+
+### 2. Main - all active books (includes active_quantity, borrowed_quantity, price)
+GET {{baseUrl}}/main
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 3. Main - only books with active_quantity > 0
+GET {{baseUrl}}/main?available_only=1
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 4. Categories - all
+GET {{baseUrl}}/categories
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 5. Categories - search
+GET {{baseUrl}}/categories?search=Nov
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 6. Search - by book name
+GET {{baseUrl}}/search?name=Alley
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 7. Search - by category_id and available_only
+GET {{baseUrl}}/search?category_id={{categoryId}}&available_only=1
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 8. Search - by category_name
+GET {{baseUrl}}/search?category_name=Novels
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 9. Search - missing category -> 404
+GET {{baseUrl}}/search?category_id=9999
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 10. Details - includes author, category, active_quantity, borrowed_quantity
+GET {{baseUrl}}/details?book_id={{bookId}}
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
+
+### 11. Details - missing book -> 404
+GET {{baseUrl}}/details?book_id=9999
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{token}}
