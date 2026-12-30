@@ -18,7 +18,7 @@ class OrderController extends Controller
 
         $userId = Helper::userId($request);
         $language = Helper::language($request);
-        $orders = (new OrderService())->listOrders($userId, $validated['status'] ?? null, $language);
+        $orders = (new OrderService)->listOrders($userId, $validated['status'] ?? null, $language);
 
         return Helper::success([
             'language' => $language,
@@ -34,7 +34,7 @@ class OrderController extends Controller
 
         $userId = Helper::userId($request);
         $language = Helper::language($request);
-        $order = (new OrderService())->getOrder($userId, (int) $validated['order_id'], $language);
+        $order = (new OrderService)->getOrder($userId, (int) $validated['order_id'], $language);
 
         return Helper::success([
             'language' => $language,
@@ -47,7 +47,6 @@ class OrderController extends Controller
         $validated = $request->validate([
             'due_date' => ['nullable', 'date'],
             'reserved_at' => ['nullable', 'date'],
-            'is_paid' => ['nullable', 'boolean'],
             'items' => ['required', 'array', 'min:1'],
             'items.*' => ['required', 'array'],
             'items.*.book_id' => ['required', 'integer', 'min:1'],
@@ -63,9 +62,54 @@ class OrderController extends Controller
 
         $userId = Helper::userId($request);
         $language = Helper::language($request);
-        $order = (new OrderService())->createOrder($userId, $validated, $language);
+        $order = (new OrderService)->createOrder($userId, $validated, $language);
 
         return Helper::success(['order' => $order], 'Order created successfully', 201);
+    }
+
+    public function addItem(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_id' => ['required', 'integer', 'min:1'],
+            'book_id' => ['required', 'integer', 'min:1'],
+            'due_date' => ['nullable', 'date'],
+        ]);
+
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
+        $isAdmin = Helper::isAdmin($request);
+        $order = (new OrderService)->addItemToOrder(
+            $userId,
+            (int) $validated['order_id'],
+            $validated,
+            $language,
+            $isAdmin
+        );
+
+        return Helper::success(['order' => $order], 'Item added to order successfully', 201);
+    }
+
+    public function returnItems(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'order_id' => ['required', 'integer', 'min:1'],
+            'item_id' => ['nullable', 'integer', 'min:1'],
+            'item_ids' => ['nullable', 'array', 'min:1'],
+            'item_ids.*' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $userId = Helper::userId($request);
+        $language = Helper::language($request);
+        $isAdmin = Helper::isAdmin($request);
+        $order = (new OrderService)->returnItems(
+            $userId,
+            (int) $validated['order_id'],
+            $validated,
+            $language,
+            $isAdmin
+        );
+
+        return Helper::success(['order' => $order], 'Items returned successfully');
     }
 
     public function update(Request $request): JsonResponse
@@ -75,21 +119,15 @@ class OrderController extends Controller
             'due_date' => ['nullable', 'date'],
             'is_paid' => ['nullable', 'boolean'],
             'status' => ['nullable'],
-            'items' => ['nullable', 'array', 'min:1'],
-            'items.*' => ['required', 'array'],
-            'items.*.book_id' => ['required', 'integer', 'min:1'],
-            'items.*.quantity' => ['nullable', 'integer', 'min:1'],
-            'items.*.due_date' => ['nullable', 'date'],
+            'items' => ['prohibited'],
         ], [
-            'items.min' => 'Items list cannot be empty',
-            'items.*.required' => 'Invalid order item',
-            'items.*.array' => 'Invalid order item',
+            'items.prohibited' => 'Items cannot be modified or deleted; use /orders/items/add to add a new item',
         ]);
 
         $userId = Helper::userId($request);
         $language = Helper::language($request);
         $isAdmin = Helper::isAdmin($request);
-        $order = (new OrderService())->updateOrder($userId, $validated, $language, $isAdmin);
+        $order = (new OrderService)->updateOrder($userId, $validated, $language, $isAdmin);
 
         return Helper::success(['order' => $order], 'Order updated successfully');
     }
@@ -102,7 +140,7 @@ class OrderController extends Controller
         ]);
 
         $language = Helper::language($request);
-        $service = new OrderService();
+        $service = new OrderService;
 
         if (array_key_exists('order_id', $validated) && $validated['order_id'] !== null) {
             $order = $service->getOrder(

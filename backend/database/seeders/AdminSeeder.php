@@ -22,6 +22,7 @@ class AdminSeeder extends Seeder
             $existing->update([
                 'name' => (string) env('ADMIN_NAME', 'Library Admin'),
                 'role' => UserRole::Admin,
+                'deposit' => null,
             ]);
 
             return;
@@ -32,6 +33,7 @@ class AdminSeeder extends Seeder
             'phone' => $phone,
             'password' => Hash::make((string) env('ADMIN_PASSWORD', 'password')),
             'role' => UserRole::Admin,
+            'deposit' => null,
         ]);
     }
 }

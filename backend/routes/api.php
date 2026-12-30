@@ -38,7 +38,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders/read', [OrderController::class, 'read']);
     Route::post('/orders/add', [OrderController::class, 'add']);
     Route::match(['put', 'post'], '/orders/update', [OrderController::class, 'update']);
-    Route::post('/orders/items/add', [OrderController::class, 'update']);
+    Route::post('/orders/items/add', [OrderController::class, 'addItem']);
 });
 
 // Admin-only routes
@@ -63,7 +63,10 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     // Users
     Route::get('/users/read', [UserController::class, 'read']);
+    Route::post('/users/recharge', [UserController::class, 'recharge']);
 
     // Orders
     Route::get('/admin/orders/read', [OrderController::class, 'adminRead']);
+    Route::post('/orders/return', [OrderController::class, 'returnItems']);
+    Route::post('/orders/items/return', [OrderController::class, 'returnItems']);
 });

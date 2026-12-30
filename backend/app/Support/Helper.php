@@ -19,7 +19,7 @@ class Helper
     {
         $header = $request->header('Accept-Language') ?? $request->header('lang');
 
-        if (!is_string($header) || trim($header) === '') {
+        if (! is_string($header) || trim($header) === '') {
             return self::DEFAULT_LANGUAGE;
         }
 
@@ -57,7 +57,7 @@ class Helper
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             throw new ApiException('Unauthenticated', 401);
         }
 
@@ -105,6 +105,16 @@ class Helper
         ];
     }
 
+    public static function toCents(float|int|string $amount): int
+    {
+        return (int) round(((float) $amount) * 100);
+    }
+
+    public static function fromCents(int $cents): float
+    {
+        return $cents / 100;
+    }
+
     public static function success(array $data = [], ?string $message = null, int $status = 200): JsonResponse
     {
         $payload = ['success' => true];
@@ -122,7 +132,7 @@ class Helper
     {
         $payload = ['success' => false, 'message' => $message];
 
-        if (!empty($errors)) {
+        if (! empty($errors)) {
             $payload['errors'] = $errors;
         }
 

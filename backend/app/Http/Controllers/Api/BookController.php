@@ -22,7 +22,7 @@ class BookController extends Controller
             : false;
 
         $language = Helper::language($request);
-        $books = (new BookService())->getMainBooks($language, $availableOnly);
+        $books = (new BookService)->getMainBooks($language, $availableOnly);
 
         return Helper::success([
             'language' => $language,
@@ -46,7 +46,7 @@ class BookController extends Controller
 
         $language = Helper::language($request);
 
-        $books = (new BookService())->searchBooks(
+        $books = (new BookService)->searchBooks(
             $language,
             isset($validated['category_id']) ? (int) $validated['category_id'] : null,
             $validated['query'] ?? $validated['name'] ?? null,
@@ -67,7 +67,7 @@ class BookController extends Controller
         ]);
 
         $language = Helper::language($request);
-        $book = (new BookService())->getBookDetails((int) $validated['book_id'], $language);
+        $book = (new BookService)->getBookDetails((int) $validated['book_id'], $language);
 
         return Helper::success([
             'language' => $language,
@@ -92,7 +92,7 @@ class BookController extends Controller
             ? filter_var($validated['available_only'], FILTER_VALIDATE_BOOLEAN)
             : false;
 
-        $books = (new BookService())->listAdminBooks(
+        $books = (new BookService)->listAdminBooks(
             $validated['search'] ?? null,
             $isActive,
             $availableOnly
@@ -114,10 +114,11 @@ class BookController extends Controller
             'author_id' => ['required', 'integer', 'exists:authors,id'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
             'quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
+            'active_quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $book = (new BookService())->createAdminBook($validated);
+        $book = (new BookService)->createAdminBook($validated);
 
         return Helper::success([
             'book' => $book,
@@ -136,11 +137,12 @@ class BookController extends Controller
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'author_id' => ['nullable', 'integer', 'exists:authors,id'],
             'quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
+            'active_quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ]);
 
         $book = Book::findOrFail($validated['book_id']);
-        $book = (new BookService())->updateAdminBook($book, $validated);
+        $book = (new BookService)->updateAdminBook($book, $validated);
 
         return Helper::success([
             'book' => $book,
@@ -154,7 +156,7 @@ class BookController extends Controller
         ]);
 
         $book = Book::findOrFail($validated['book_id']);
-        (new BookService())->deleteAdminBook($book);
+        (new BookService)->deleteAdminBook($book);
 
         return Helper::success([], 'Book deleted successfully');
     }

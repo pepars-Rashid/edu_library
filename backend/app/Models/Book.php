@@ -2,10 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
 
 /**
  * @property int $id
@@ -17,14 +19,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $description_en
  * @property string $price
  * @property int $quantity
+ * @property int $active_quantity
+ * @property int $borrowed_quantity
  * @property bool $is_active
- * @property \Illuminate\Support\Carbon|null $created_at
- * @property \Illuminate\Support\Carbon|null $updated_at
- *
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  * @property-read Author $author
  * @property-read Category $category
- * @property-read \Illuminate\Database\Eloquent\Collection<int, BorrowingItem> $borrowingItems
- * @property-read \Illuminate\Database\Eloquent\Collection<int, User> $favoritedByUsers
+ * @property-read Collection<int, BorrowingItem> $borrowingItems
+ * @property-read Collection<int, User> $favoritedByUsers
  */
 class Book extends Model
 {
@@ -37,12 +40,16 @@ class Book extends Model
         'description_en',
         'price',
         'quantity',
+        'active_quantity',
+        'borrowed_quantity',
         'is_active',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'quantity' => 'integer',
+        'active_quantity' => 'integer',
+        'borrowed_quantity' => 'integer',
         'is_active' => 'boolean',
     ];
 
@@ -64,6 +71,6 @@ class Book extends Model
     public function favoritedByUsers(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'favorite_books')
-                    ->withTimestamps();
+            ->withTimestamps();
     }
 }

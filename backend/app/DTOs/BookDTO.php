@@ -15,11 +15,12 @@ class BookDTO
         public ?string $description,
         public float $price,
         public int $quantity,
+        public int $activeQuantity,
+        public int $borrowedQuantity,
         public bool $isActive,
         public ?CategoryDTO $category,
         public ?AuthorDTO $author = null
-    ) {
-    }
+    ) {}
 
     public static function fromModel(Book $book, string $language, bool $includeAuthor = false): self
     {
@@ -39,6 +40,8 @@ class BookDTO
             Helper::localized($book, 'description', $language),
             (float) $book->price,
             (int) $book->quantity,
+            (int) $book->active_quantity,
+            (int) $book->borrowed_quantity,
             (bool) $book->is_active,
             $category,
             $author
@@ -55,6 +58,8 @@ class BookDTO
             'description' => $this->description,
             'price' => $this->price,
             'quantity' => $this->quantity,
+            'active_quantity' => $this->activeQuantity,
+            'borrowed_quantity' => $this->borrowedQuantity,
             'is_active' => $this->isActive,
             'category' => $this->category?->toArray(),
         ];

@@ -3,8 +3,8 @@
 namespace App\DTOs;
 
 use App\Enums\BorrowOrderStatus;
-use App\Models\BorrowOrder;
 use App\Models\BorrowingItem;
+use App\Models\BorrowOrder;
 
 class OrderDTO
 {
@@ -20,8 +20,7 @@ class OrderDTO
         public array $items,
         public ?string $createdAt,
         public ?string $updatedAt
-    ) {
-    }
+    ) {}
 
     public static function fromModel(BorrowOrder $order, string $language): self
     {
@@ -38,7 +37,7 @@ class OrderDTO
                     'item_id' => (int) $item->id,
                     'order_id' => (int) $item->borrow_order_id,
                     'book_id' => (int) $item->book_id,
-                    'quantity' => (int) $item->quantity,
+                    'is_returned' => (bool) $item->is_returned,
                     'due_date' => $item->due_date?->toDateString(),
                     'book' => $bookDto,
                     'borrow_price' => (float) $item->borrow_price,

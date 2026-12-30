@@ -1,0 +1,75 @@
+# Edu Library - Admin Categories
+
+@baseUrl = http://127.0.0.1:8000/api
+@adminPhone = 0900000001
+@adminPassword = password
+@adminToken = {{adminLogin.response.body.$.token}}
+
+@categoryId = 1
+@newCategoryId = {{categoryWrite.response.body.$.category.id}}
+
+### 1. Login as admin
+# @name adminLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### 2. Categories read - English sort
+GET {{baseUrl}}/categories/read?locale=en
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 3. Categories read - search
+GET {{baseUrl}}/categories/read?locale=en&search=Nov
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4. Categories write -> 201
+# @name categoryWrite
+POST {{baseUrl}}/categories/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "تصنيف تجريبي",
+  "name_en": "Test Category",
+  "is_active": true
+}
+
+### 5. Categories update -> 200
+PUT {{baseUrl}}/categories/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "category_id": {{newCategoryId}},
+  "name_en": "Renamed Category",
+  "is_active": true
+}
+
+### 6. Categories delete - category with books -> 409
+POST {{baseUrl}}/categories/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "category_id": {{categoryId}}
+}
+
+### 7. Categories delete - empty category -> 200
+POST {{baseUrl}}/categories/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "category_id": {{newCategoryId}}
+}

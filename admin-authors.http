@@ -1,0 +1,76 @@
+# Edu Library - Admin Authors
+
+@baseUrl = http://127.0.0.1:8000/api
+@adminPhone = 0900000001
+@adminPassword = password
+@adminToken = {{adminLogin.response.body.$.token}}
+
+@authorId = 1
+@newAuthorId = {{authorWrite.response.body.$.author.id}}
+
+### 1. Login as admin
+# @name adminLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Content-Type: application/json
+
+{
+  "phone": "{{adminPhone}}",
+  "password": "{{adminPassword}}"
+}
+
+### 2. Authors read - English sort
+GET {{baseUrl}}/authors/read?locale=en
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 3. Authors read - search
+GET {{baseUrl}}/authors/read?locale=en&search=Orwell
+Accept: application/json
+Authorization: Bearer {{adminToken}}
+
+### 4. Authors write -> 201
+# @name authorWrite
+POST {{baseUrl}}/authors/write
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "name_ar": "كاتب تجريبي",
+  "name_en": "Test Author",
+  "bio_ar": "سيرة تجريبية",
+  "bio_en": "Test bio"
+}
+
+### 5. Authors update -> 200
+PUT {{baseUrl}}/authors/update
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "author_id": {{newAuthorId}},
+  "name_en": "Renamed Author",
+  "bio_en": "Updated bio"
+}
+
+### 6. Authors delete - author with books -> 409
+POST {{baseUrl}}/authors/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "author_id": {{authorId}}
+}
+
+### 7. Authors delete - empty author -> 200
+POST {{baseUrl}}/authors/delete
+Accept: application/json
+Content-Type: application/json
+Authorization: Bearer {{adminToken}}
+
+{
+  "author_id": {{newAuthorId}}
+}
