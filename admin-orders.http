@@ -1,21 +1,21 @@
-# Edu Library - Admin Orders & Returns
-# Books are deducted from active_quantity at order acceptance.
-# Returning an item sets is_returned = true and releases active_quantity / borrowed_quantity.
-# Once all items in an order are returned, status becomes Completed (3).
+# Edu Library - Admin Orders
+# Admin transitions status and completes the whole order (returns all borrowed quantities).
 
 @baseUrl = http://127.0.0.1:8000/api
+@lang = en
 @adminPhone = 0900000001
 @adminPassword = password
+@userPhone = 0900000000
+@userPassword = password
 @adminToken = {{adminLogin.response.body.$.token}}
+@userToken = {{userLogin.response.body.$.token}}
+@orderId = {{createOrder.response.body.$.order.order_id}}
 
-@orderId = 1
-@itemId = 1
-@secondItemId = 2
-
-### 1. Login as admin
+### 1. Admin login
 # @name adminLogin
 POST {{baseUrl}}/login
 Accept: application/json
+Accept-Language: {{lang}}
 Content-Type: application/json
 
 {
@@ -23,93 +23,94 @@ Content-Type: application/json
   "password": "{{adminPassword}}"
 }
 
-### 2. Admin orders read - all users' orders
+### 2. User login (to create an order)
+# @name userLogin
+POST {{baseUrl}}/login
+Accept: application/json
+Accept-Language: {{lang}}
+Content-Type: application/json
+
+{
+  "phone": "{{userPhone}}",
+  "password": "{{userPassword}}"
+}
+
+### 3. Create an order as user
+# @name createOrder
+POST {{baseUrl}}/orders/add
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "due_date": "2027-01-15",
+  "items": [
+    { "book_id": 1, "quantity": 1 },
+    { "book_id": 2, "quantity": 2 }
+  ]
+}
+
+### 4. List all orders (admin)
 GET {{baseUrl}}/admin/orders/read
 Accept: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
 
-### 3. Admin orders read - single order by order_id
+### 5. List orders by status (1=Preparing,2=Sending,3=Received,4=Completed)
+GET {{baseUrl}}/admin/orders/read?status=sending
+Accept: application/json
+Accept-Language: {{lang}}
+Authorization: Bearer {{adminToken}}
+
+### 6. Read one order by id (admin)
 GET {{baseUrl}}/admin/orders/read?order_id={{orderId}}
 Accept: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
 
-### 4. Admin orders read - filter by status (1=Preparing, 2=Received, 3=Completed)
-GET {{baseUrl}}/admin/orders/read?status=received
-Accept: application/json
-Authorization: Bearer {{adminToken}}
-
-### 5. Mark order Received (Preparing -> 2) -> 200 (quantities already deducted at creation)
+### 7. Move Preparing -> Sending (external delivery handoff; no stock change)
 PUT {{baseUrl}}/orders/update
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
   "order_id": {{orderId}},
   "status": 2
 }
 
-### 6. Return one item by item_id -> 200 (releases that book, order stays Received)
-POST {{baseUrl}}/orders/items/return
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "order_id": {{orderId}},
-  "item_id": {{itemId}}
-}
-
-### 7. Return multiple specific items -> 200
-POST {{baseUrl}}/orders/return
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "order_id": {{orderId}},
-  "item_ids": [{{itemId}}, {{secondItemId}}]
-}
-
-### 8. Return whole order at once -> 200 (sets is_returned for all, status -> 3 when all returned)
-POST {{baseUrl}}/orders/return
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "order_id": {{orderId}}
-}
-
-### 9. Setting status = Completed before all items are returned -> 422
+### 8. Move Sending -> Received (no stock change)
 PUT {{baseUrl}}/orders/update
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
   "order_id": {{orderId}},
   "status": 3
 }
 
-### 10. Invalid status -> 422
-PUT {{baseUrl}}/orders/update
+### 9. Complete whole order (Received -> Completed) and release quantities
+POST {{baseUrl}}/orders/complete
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
-  "order_id": {{orderId}},
-  "status": "cancelled"
+  "order_id": {{orderId}}
 }
 
-### 11. Backward transition (Received -> Preparing) -> 400
-PUT {{baseUrl}}/orders/update
+### 10. Completing an already-completed order is idempotent (no double-release)
+POST {{baseUrl}}/orders/complete
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
-  "order_id": {{orderId}},
-  "status": 1
+  "order_id": {{orderId}}
 }

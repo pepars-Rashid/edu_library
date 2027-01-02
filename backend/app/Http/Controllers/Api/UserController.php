@@ -21,8 +21,6 @@ class UserController extends Controller
             'search' => ['nullable', 'string'],
         ]);
 
-        $language = Helper::language($request);
-
         $query = User::query();
 
         if (! empty($data['role'])) {
@@ -45,9 +43,8 @@ class UserController extends Controller
             ->all();
 
         return Helper::success([
-            'language' => $language,
             'users' => $users,
-        ]);
+        ], null, 200, Helper::language($request));
     }
 
     public function recharge(Request $request): JsonResponse
@@ -62,6 +59,6 @@ class UserController extends Controller
             $validated['amount']
         );
 
-        return Helper::success(['user' => $user], 'Deposit recharged successfully');
+        return Helper::success(['user' => $user], 'Deposit recharged successfully', 200, Helper::language($request));
     }
 }

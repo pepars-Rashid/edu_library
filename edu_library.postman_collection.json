@@ -1,0 +1,1640 @@
+{
+  "info": {
+    "name": "Edu Library API",
+    "_postman_id": "05346540-44b7-4f1b-9be8-33a9411461f9",
+    "description": "Complete Postman collection for Edu Library API (Laravel).\n\nHow to use:\n1. Set `baseUrl` (default http://127.0.0.1:8000/api) and `lang` (`en` or `ar`).\n2. Run **Auth > Login (User)** or **Auth > Login (Admin)**. Test scripts auto-save `token` / `adminToken` into collection variables.\n3. Use folder requests; Admin folders use `{{adminToken}}`, user-protected use `{{token}}`.\n\nGlobal conventions:\n- Headers: `Accept: application/json`, `Accept-Language: {{lang}}` (or `lang`). Language is returned only in response headers (`Content-Language`, `X-App-Language`), not in JSON body.\n- Auth: `Authorization: Bearer <token>` (Sanctum).\n- Response shape: success `{success:true,status_code:<http>,...}`; error `{success:false,status_code:<http>,message:'...',errors?:{...}}`.\n- Auth errors: missing/invalid token => 401. Non-admin on admin routes => 403. Validation => 422. Business rules use ApiException (e.g. unavailable books 409, insufficient deposit 422). HTTP 404/405 also return JSON with status_code + language headers.\n- Status enum: Preparing=1, Sending=2, Received=3, Completed=4.\n- Multi-copy borrowing: order/item `quantity` (>=1). Books have `active_quantity` and `borrowed_quantity` only (no total quantity field).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8000/api"
+    },
+    {
+      "key": "lang",
+      "value": "en"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": "2"
+    },
+    {
+      "key": "adminUserId",
+      "value": "1"
+    },
+    {
+      "key": "bookId",
+      "value": "1"
+    },
+    {
+      "key": "secondBookId",
+      "value": "2"
+    },
+    {
+      "key": "categoryId",
+      "value": "1"
+    },
+    {
+      "key": "authorId",
+      "value": "1"
+    },
+    {
+      "key": "orderId",
+      "value": "1"
+    },
+    {
+      "key": "orderItemId",
+      "value": "1"
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Signup (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/signup",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "signup"
+              ]
+            },
+            "description": "Public. Creates a regular user account.\nAccess: Public.\nBody (JSON, required): name (string, max 50), phone (string, required, exactly 10 chars, regex ^09[0-9]{8}$, unique in users.phone), password (string, min 6).\nBehavior: creates role=user (1) and deposit=0.00. Admins always have deposit=null.\nSuccess: 201 with {success,status_code,token,token_type,expires_in,user{user_id,name,phone,role,role_name,deposit}}. Copy token from response or run Login (User) to auto-save a token.\nErrors: 422 validation (invalid phone, duplicate phone, missing fields).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ahmad Test\",\n  \"phone\": \"0912365365\",\n  \"password\": \"password123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login (User)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "description": "Public. Authenticates regular/admin user by phone+password and returns Sanctum token.\nAccess: Public.\nBody: phone (required, Syrian format 09XXXXXXXX), password (required string).\nSuccess: 200 with token/token_type/expires_in/user including role and role_name ('user' or 'admin') and deposit.\nPostman test script auto-saves `token` and `userId` collection variables.\nErrors: 401 Invalid phone or password; 422 validation (bad phone format).",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0900000000\",\n  \"password\": \"password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200/201', function () { pm.expect(pm.response.code).to.be.oneOf([200,201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Has status_code and success', function(){ pm.expect(json).to.have.property('status_code'); pm.expect(json).to.have.property('success'); });",
+                  "if (json.token) { pm.collectionVariables.set('token', json.token); pm.environment.set('token', json.token); }",
+                  "if (json.user && json.user.user_id) { pm.collectionVariables.set('userId', String(json.user.user_id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "login"
+              ]
+            },
+            "description": "Public. Admin login (same endpoint). Seeded admin phone 0900000001 / password.\nAccess: Public.\nBody: phone, password.\nSuccess: 200 with token and user.role=2 role_name='admin' deposit=null.\nPostman test script auto-saves `adminToken` and `adminUserId`.\nErrors: 401/422 as user login.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"phone\": \"0900000001\",\n  \"password\": \"password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200/201', function () { pm.expect(pm.response.code).to.be.oneOf([200,201]); });",
+                  "var json = pm.response.json();",
+                  "pm.test('Has status_code and success', function(){ pm.expect(json).to.have.property('status_code'); pm.expect(json).to.have.property('success'); });",
+                  "if (json.token) { pm.collectionVariables.set('adminToken', json.token); pm.environment.set('adminToken', json.token); }",
+                  "if (json.user && json.user.user_id) { pm.collectionVariables.set('adminUserId', String(json.user.user_id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/user",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "user"
+              ]
+            },
+            "description": "Returns currently authenticated user.\nAccess: Authenticated (any role).\nHeaders: Authorization Bearer {{token}} or {{adminToken}}.\nSuccess: 200 {success,status_code,user{user_id,name,phone,role,role_name,deposit}}. Language via headers only.\nErrors: 401 Unauthenticated (missing/invalid/expired token)."
+          },
+          "response": []
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "logout"
+              ]
+            },
+            "description": "Revokes current access token.\nAccess: Authenticated.\nSuccess: 200 {success,status_code,message:'Logged out successfully'}.\nErrors: 401 Unauthenticated."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Catalog (Authenticated)",
+      "item": [
+        {
+          "name": "Main Books",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/main",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "main"
+              ],
+              "query": [
+                {
+                  "key": "available_only",
+                  "value": "0",
+                  "description": "Optional boolean: 1 = only books with active_quantity > 0, 0 = all",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists active books for mobile home/catalog.\nAccess: Authenticated.\nQuery: available_only (optional bool, 1/0). When 1 returns only books where active_quantity > 0.\nSuccess: 200 {success,status_code,books:[...]}. Book fields include book_id,author_id,category_id,name,description,price,active_quantity,borrowed_quantity,is_active,category_name,category. No total quantity field.\nErrors: 401."
+          },
+          "response": []
+        },
+        {
+          "name": "List Categories (Public Catalog)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Optional search by category name (also accepts name/query)",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists categories for catalog browsing (all categories, with optional name search).\nAccess: Authenticated.\nQuery: search OR name OR query (optional string) filters by name_ar/name_en.\nSuccess: 200 {success,status_code,categories:[{id,name}]}.\nErrors: 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Search Books",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/search",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "category_id",
+                  "value": "{{categoryId}}",
+                  "description": "Optional category id",
+                  "disabled": true
+                },
+                {
+                  "key": "query",
+                  "value": "",
+                  "description": "Optional name/search query (alias: name)",
+                  "disabled": true
+                },
+                {
+                  "key": "category_name",
+                  "value": "",
+                  "description": "Optional category name filter",
+                  "disabled": true
+                },
+                {
+                  "key": "available_only",
+                  "value": "0",
+                  "description": "Optional boolean: 1 = only books with active_quantity > 0, 0 = all",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Search active books.\nAccess: Authenticated.\nQuery: category_id (optional int >=1, must exist), query/name (optional string; matches book name_ar/name_en and category names), category_name (optional string), available_only (optional bool, 1/0).\nSuccess: 200 {success,status_code,books:[...]}.\nErrors: 401; 404 if category_id provided but not found."
+          },
+          "response": []
+        },
+        {
+          "name": "Book Details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/details?book_id={{bookId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "details"
+              ],
+              "query": [
+                {
+                  "key": "book_id",
+                  "value": "{{bookId}}",
+                  "description": "Required book id"
+                }
+              ]
+            },
+            "description": "Get one book details including author and category.\nAccess: Authenticated.\nQuery: book_id (required int >=1).\nSuccess: 200 {success,status_code,book:{...,author:{...},category:{...}}}.\nErrors: 401; 404 Book not found by ID; 422 validation."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Favorites (Authenticated)",
+      "item": [
+        {
+          "name": "List Favorites",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/favorite",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "favorite"
+              ]
+            },
+            "description": "Lists current user's favorite books.\nAccess: Authenticated.\nSuccess: 200 {success,status_code,favorites:[book,...]}.\nErrors: 401."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Favorite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/favorite/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "favorite",
+                "add"
+              ]
+            },
+            "description": "Adds a book to favorites.\nAccess: Authenticated.\nBody: book_id (required int >=1).\nSuccess: 200 {success,status_code,message}.\nErrors: 401; 404 Book not found; 409 Book already in favorites; 422 validation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"book_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove Favorite",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/favorite/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "favorite",
+                "delete"
+              ]
+            },
+            "description": "Removes a book from favorites.\nAccess: Authenticated.\nBody: book_id (required int >=1).\nSuccess: 200.\nErrors: 401; 404 Favorite not found; 422 validation.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"book_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Orders (User)",
+      "item": [
+        {
+          "name": "Create Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "add"
+              ]
+            },
+            "description": "Creates a borrow order atomically (multi-copy).\nAccess: Authenticated user (admin accounts cannot borrow).\nBody: due_date (optional date, defaults to reserved_at+14 days; must not be before reserved_at date), reserved_at (optional date), items (required array min 1). Each item: book_id (required int >=1), quantity (optional int >=1, default 1). Duplicate book_id in same order rejected.\nBehavior: validates all items first. If any book unavailable/insufficient active_quantity => 409 with unavailable book names and no side effects. Computes total = sum(price*quantity); if deposit insufficient => 422 no side effects. On success in single DB transaction: creates order status=Preparing(1), deducts deposit, reserves stock (active_quantity -= quantity, borrowed_quantity += quantity), sets is_paid=true.\nSuccess: 201 {success,status_code,message,order}.\nErrors: 401/403 admin borrower/422/409.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"due_date\": \"2027-01-15\",\n  \"items\": [\n    {\n      \"book_id\": 1,\n      \"quantity\": 2\n    },\n    {\n      \"book_id\": 2,\n      \"quantity\": 1\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Created', function () { pm.expect(pm.response.code).to.eql(201); });",
+                  "var json = pm.response.json();",
+                  "if (json.order && json.order.order_id) { pm.collectionVariables.set('orderId', String(json.order.order_id)); }",
+                  "if (json.order && json.order.items && json.order.items[0]) { pm.collectionVariables.set('orderItemId', String(json.order.items[0].item_id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List My Orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Optional: 1|2|3|4 or Preparing|Sending|Received|Completed",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Lists authenticated user's orders.\nAccess: Authenticated.\nQuery: status (optional) accepts 1..4 or names Preparing/Sending/Received/Completed.\nSuccess: 200 {success,status_code,orders:[...]}. Each order has status/status_name, due_date, is_paid, reserved_at, picked_up_at, items[{item_id,order_id,book_id,quantity,borrow_price,book,created_at}].\nErrors: 401; 422 invalid status filter."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Order",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/read?order_id={{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "read"
+              ],
+              "query": [
+                {
+                  "key": "order_id",
+                  "value": "{{orderId}}",
+                  "description": "Required order id"
+                }
+              ]
+            },
+            "description": "Gets one order owned by current user.\nAccess: Authenticated user; returns only orders owned by the current user (403 for other users, including admins using this endpoint). Admins can read any order via Admin - Orders > Admin List/Read Orders with order_id.\nQuery: order_id (required int >=1).\nSuccess: 200 {success,status_code,order}.\nErrors: 401; 403 if not owner; 404 if not found; 422 validation."
+          },
+          "response": []
+        },
+        {
+          "name": "Add Item To Preparing Order",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/items/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "items",
+                "add"
+              ]
+            },
+            "description": "Adds a book/quantity to an existing Preparing order atomically.\nAccess: Authenticated owner, or admin for any order (the order owner must be a regular user).\nBody: order_id (required int>=1), book_id (required int>=1), quantity (optional int>=1, default 1).\nRules: only when order status is Preparing (else 400). Rejects duplicate book already in order (409). Checks active_quantity>=quantity and sufficient deposit for added copies; rejects with no side effects (409/422). On success deducts deposit, reserves stock, creates borrowing item.\nSuccess: 201 {success,status_code,message,order}.\nErrors: 400 not Preparing; 401/403; 404 order/book not found; 409 unavailable/duplicate; 422 validation/insufficient deposit.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": 1,\n  \"book_id\": 3,\n  \"quantity\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update Order (User - due_date only)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "update"
+              ]
+            },
+            "description": "Updates an order.\nAccess: Authenticated. Regular users may only change due_date while order is Preparing; they cannot change status/is_paid (403). Admin can change status/is_paid/due_date (see Admin Orders).\nBody: order_id (required int>=1), due_date (nullable date; only while Preparing), status (nullable, admin only), is_paid (nullable bool, admin only), items (PROHIBITED - sending items returns 422).\nValid admin status transitions: Preparing->Sending, Sending->Received (sets picked_up_at), Received->Completed (releases borrowed quantities once). Invalid/backward transitions => 400. Completed is idempotent.\nSuccess: 200 {success,status_code,message,order}.\nErrors: 400 invalid transition/not Preparing for due_date; 401/403; 404; 422 validation.\nNote: Route accepts PUT or POST.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": 1,\n  \"due_date\": \"2027-01-28\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Books",
+      "item": [
+        {
+          "name": "Admin List Books",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "read"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Optional search",
+                  "disabled": true
+                },
+                {
+                  "key": "is_active",
+                  "value": "",
+                  "description": "Optional bool",
+                  "disabled": true
+                },
+                {
+                  "key": "available_only",
+                  "value": "0",
+                  "description": "Optional boolean: 1 = only books with active_quantity > 0, 0 = all",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin book list with filters.\nAccess: Admin only.\nQuery: search (optional string; name/description ar/en), is_active (optional bool, 1/0), available_only (optional bool, 1/0; active_quantity > 0).\nSuccess: 200 {success,status_code,books:[{book_id,author_id,category_id,name_ar,name_en,description_ar,description_en,price,active_quantity,borrowed_quantity,is_active}]}.\nErrors: 401/403/422."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Create Book",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books/write",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "write"
+              ]
+            },
+            "description": "Creates a book.\nAccess: Admin only.\nBody: name_ar (required string max 200), name_en (required max 200), description_ar (required max 1000), description_en (required max 1000), price (required numeric min 0), author_id (required int exists authors), category_id (required int exists categories), active_quantity (optional int 0..500, default 1), is_active (optional bool, default true). No total quantity field; borrowed_quantity is initialized to 0.\nSuccess: 201 {success,status_code,message,book}.\nErrors: 401/403/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_ar\": \"كتاب اختبار\",\n  \"name_en\": \"Test Book\",\n  \"description_ar\": \"وصف عربي للاختبار\",\n  \"description_en\": \"English test description\",\n  \"price\": 25.5,\n  \"author_id\": 1,\n  \"category_id\": 1,\n  \"active_quantity\": 3,\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.book && json.book.book_id) { pm.collectionVariables.set('bookId', String(json.book.book_id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Update Book",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "update"
+              ]
+            },
+            "description": "Updates a book.\nAccess: Admin only.\nBody: book_id (required exists books), optional: name_ar/name_en (max 200), description_ar/description_en (max 1000), price (numeric min 0), author_id/category_id (exists), active_quantity (int 0..500), is_active (bool). borrowed_quantity is preserved.\nSuccess: 200 {success,status_code,message,book}.\nErrors: 401/403/404/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"book_id\": 1,\n  \"active_quantity\": 5,\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Delete Book",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/books/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "books",
+                "delete"
+              ]
+            },
+            "description": "Deletes a book.\nAccess: Admin only.\nBody: book_id (required exists books).\nBehavior: blocked if book has borrowing history (409); use is_active=false instead.\nSuccess: 200.\nErrors: 401/403/404/409/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"book_id\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Categories",
+      "item": [
+        {
+          "name": "Admin List Categories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "read"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Optional search",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin category list.\nAccess: Admin only.\nQuery: search (optional string).\nSuccess: 200 {success,status_code,categories:[...]}.\nErrors: 401/403."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Create Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories/write",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "write"
+              ]
+            },
+            "description": "Creates category.\nAccess: Admin only.\nBody: name_ar (required string max 20), name_en (required max 20), is_active (optional bool).\nSuccess: 201 {success,status_code,message,category}.\nErrors: 401/403/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_ar\": \"فئة اختبار\",\n  \"name_en\": \"Test Category\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.category && (json.category.id || json.category.category_id)) { pm.collectionVariables.set('categoryId', String(json.category.id || json.category.category_id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Update Category",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "update"
+              ]
+            },
+            "description": "Updates category.\nAccess: Admin only.\nBody: category_id (required exists categories), optional name_ar/name_en (max 20), is_active (bool).\nSuccess: 200.\nErrors: 401/403/404/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 1,\n  \"name_en\": \"Renamed Category\",\n  \"is_active\": true\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Delete Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/categories/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "categories",
+                "delete"
+              ]
+            },
+            "description": "Deletes category.\nAccess: Admin only.\nBody: category_id (required exists categories). May be blocked by FK/history constraints.\nSuccess: 200.\nErrors: 401/403/404/409/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Authors",
+      "item": [
+        {
+          "name": "Admin List Authors",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/authors/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors",
+                "read"
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Optional search",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin author list.\nAccess: Admin only.\nQuery: search (optional string).\nSuccess: 200 {success,status_code,authors:[...]}.\nErrors: 401/403."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Create Author",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/authors/write",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors",
+                "write"
+              ]
+            },
+            "description": "Creates author.\nAccess: Admin only.\nBody: name_ar (required string max 50), name_en (required max 50), bio_ar (required max 1000), bio_en (required max 1000).\nSuccess: 201 {success,status_code,message,author}.\nErrors: 401/403/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_ar\": \"مؤلف اختبار\",\n  \"name_en\": \"Test Author\",\n  \"bio_ar\": \"سيرة\",\n  \"bio_en\": \"Bio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.author && json.author.id) { pm.collectionVariables.set('authorId', String(json.author.id)); }"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Update Author",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/authors/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors",
+                "update"
+              ]
+            },
+            "description": "Updates author.\nAccess: Admin only.\nBody: author_id (required exists authors), optional name_ar/name_en (max 50), bio_ar/bio_en (max 1000).\nSuccess: 200.\nErrors: 401/403/404/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": 1,\n  \"name_en\": \"Renamed Author\",\n  \"bio_en\": \"Updated bio\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Delete Author",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/authors/delete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "authors",
+                "delete"
+              ]
+            },
+            "description": "Deletes author.\nAccess: Admin only.\nBody: author_id (required exists authors). Blocked when author has books/history.\nSuccess: 200.\nErrors: 401/403/404/409/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"author_id\": 999\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Users & Deposit",
+      "item": [
+        {
+          "name": "Admin List Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "read"
+              ],
+              "query": [
+                {
+                  "key": "role",
+                  "value": "",
+                  "description": "Optional role enum: 1=user, 2=admin",
+                  "disabled": true
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "description": "Optional name/phone search",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin list/search users.\nAccess: Admin only.\nQuery: role (optional int enum UserRole: 1=user, 2=admin), search (optional string; matches name/phone).\nSuccess: 200 {success,status_code,users:[{user_id,name,phone,role,role_name,deposit}]}. Admin users have deposit=null; regular users have numeric deposit.\nErrors: 401/403/422."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Recharge User Deposit",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/users/recharge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "users",
+                "recharge"
+              ]
+            },
+            "description": "Recharges/top-ups a regular user's deposit balance.\nAccess: Admin only.\nBody: user_id (required int>=1), amount (required numeric > 0).\nRules: only admins may access (403 for non-admin). Rejects admin target (422, admin deposit must remain null). Rejects non-positive amount (422). Accumulates into user's deposit.\nSuccess: 200 {success,status_code,message,user{...,deposit,role_name,added_amount}}.\nErrors: 401/403/404/422.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"user_id\": 2,\n  \"amount\": 150.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Admin - Orders",
+      "item": [
+        {
+          "name": "Admin List/Read Orders",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admin/orders/read",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admin",
+                "orders",
+                "read"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "",
+                  "description": "Optional status filter: 1..4 or Preparing/Sending/Received/Completed",
+                  "disabled": true
+                },
+                {
+                  "key": "order_id",
+                  "value": "",
+                  "description": "Optional order id to fetch single order",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Admin list all orders or read one.\nAccess: Admin only.\nQuery: status (optional 1..4 or name), order_id (optional int>=1; when provided returns single order).\nSuccess: 200 {success,status_code,orders:[...]} or {order:{...}}. Order includes user summary when listed.\nErrors: 401/403/404/422."
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Update Order Status / Payment (POST)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/update",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "update"
+              ]
+            },
+            "description": "Admin updates order status/is_paid/due_date.\nAccess: Admin (users can only update due_date while Preparing).\nBody: order_id (required), status (optional: 1 Preparing,2 Sending,3 Received,4 Completed or names), is_paid (optional bool), due_date (optional date, only while Preparing). items prohibited.\nTransitions: Preparing->Sending; Sending->Received (sets picked_up_at); Received->Completed (releases all borrowed quantities once). Invalid/backward => 400. Completion is idempotent/safe. No stock deducted on Sending/Received.\nSuccess: 200 with order.\nErrors: 400/401/403/404/422.\nNote: Route accepts PUT or POST (api/orders/update). This request uses POST; the User Orders > Update Order request uses PUT with due_date.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": 1,\n  \"status\": 2\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Admin Complete Order (Whole Order Return)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept-Language",
+                "value": "{{lang}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/orders/complete",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "orders",
+                "complete"
+              ]
+            },
+            "description": "Marks a Received order as Completed and releases borrowed stock for the whole order.\nAccess: Admin only.\nBody: order_id (required int>=1).\nRules: whole-order only (no item-level return). Allowed only from Received -> Completed. Releases each item's quantity: active_quantity += quantity, borrowed_quantity -= quantity. Idempotent if already Completed (no double-release). No delivery tracking stored.\nSuccess: 200 {success,status_code,message,order(status=4 Completed)}.\nErrors: 400 invalid transition; 401/403; 404.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

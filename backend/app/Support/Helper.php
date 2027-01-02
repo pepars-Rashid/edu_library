@@ -17,7 +17,11 @@ class Helper
      */
     public static function language(Request $request): string
     {
-        $header = $request->header('Accept-Language') ?? $request->header('lang');
+        $header = $request->header('Accept-Language');
+
+        if (! is_string($header) || trim($header) === '') {
+            $header = $request->header('lang');
+        }
 
         if (! is_string($header) || trim($header) === '') {
             return self::DEFAULT_LANGUAGE;
@@ -115,27 +119,59 @@ class Helper
         return $cents / 100;
     }
 
-    public static function success(array $data = [], ?string $message = null, int $status = 200): JsonResponse
-    {
-        $payload = ['success' => true];
+    public static function success(
+        array $data = [],
+        ?string $message = null,
+        int $status = 200,
+        ?string $language = null
+    ): JsonResponse {
+        $payload = [
+            'success' => true,
+            'status_code' => $status,
+        ];
 
         if ($message !== null) {
             $payload['message'] = $message;
         }
 
-        unset($data['success'], $data['message']);
+        unset($data['success'], $data['message'], $data['status_code'], $data['language']);
 
-        return response()->json(array_merge($payload, $data), $status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $response = response()->json(
+            array_merge($payload, $data),
+            $status,
+            [],
+            JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+
+        return self::withLanguage($response, $language ?? self::DEFAULT_LANGUAGE);
     }
 
-    public static function error(string $message, int $status = 400, array $errors = []): JsonResponse
-    {
-        $payload = ['success' => false, 'message' => $message];
+    public static function error(
+        string $message,
+        int $status = 400,
+        array $errors = [],
+        ?string $language = null
+    ): JsonResponse {
+        $payload = [
+            'success' => false,
+            'status_code' => $status,
+            'message' => $message,
+        ];
 
         if (! empty($errors)) {
             $payload['errors'] = $errors;
         }
 
-        return response()->json($payload, $status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $response = response()->json($payload, $status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return self::withLanguage($response, $language ?? self::DEFAULT_LANGUAGE);
+    }
+
+    public static function withLanguage(JsonResponse $response, string $language): JsonResponse
+    {
+        $language = in_array($language, ['ar', 'en'], true) ? $language : self::DEFAULT_LANGUAGE;
+
+        return $response->header('Content-Language', $language)
+            ->header('X-App-Language', $language);
     }
 }

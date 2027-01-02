@@ -25,9 +25,8 @@ class BookController extends Controller
         $books = (new BookService)->getMainBooks($language, $availableOnly);
 
         return Helper::success([
-            'language' => $language,
             'books' => $books,
-        ]);
+        ], null, 200, $language);
     }
 
     public function search(Request $request): JsonResponse
@@ -55,9 +54,8 @@ class BookController extends Controller
         );
 
         return Helper::success([
-            'language' => $language,
             'books' => $books,
-        ]);
+        ], null, 200, $language);
     }
 
     public function details(Request $request): JsonResponse
@@ -70,9 +68,8 @@ class BookController extends Controller
         $book = (new BookService)->getBookDetails((int) $validated['book_id'], $language);
 
         return Helper::success([
-            'language' => $language,
             'book' => $book,
-        ]);
+        ], null, 200, $language);
     }
 
     public function read(Request $request): JsonResponse
@@ -100,7 +97,7 @@ class BookController extends Controller
 
         return Helper::success([
             'books' => $books,
-        ]);
+        ], null, 200, Helper::language($request));
     }
 
     public function write(Request $request): JsonResponse
@@ -113,7 +110,6 @@ class BookController extends Controller
             'price' => ['required', 'numeric', 'min:0'],
             'author_id' => ['required', 'integer', 'exists:authors,id'],
             'category_id' => ['required', 'integer', 'exists:categories,id'],
-            'quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
             'active_quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -122,7 +118,7 @@ class BookController extends Controller
 
         return Helper::success([
             'book' => $book,
-        ], 'Book created successfully', 201);
+        ], 'Book created successfully', 201, Helper::language($request));
     }
 
     public function update(Request $request): JsonResponse
@@ -136,7 +132,6 @@ class BookController extends Controller
             'price' => ['nullable', 'numeric', 'min:0'],
             'category_id' => ['nullable', 'integer', 'exists:categories,id'],
             'author_id' => ['nullable', 'integer', 'exists:authors,id'],
-            'quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
             'active_quantity' => ['nullable', 'integer', 'min:0', 'max:500'],
             'is_active' => ['nullable', 'boolean'],
         ]);
@@ -146,7 +141,7 @@ class BookController extends Controller
 
         return Helper::success([
             'book' => $book,
-        ], 'Book updated successfully');
+        ], 'Book updated successfully', 200, Helper::language($request));
     }
 
     public function delete(Request $request): JsonResponse
@@ -158,6 +153,6 @@ class BookController extends Controller
         $book = Book::findOrFail($validated['book_id']);
         (new BookService)->deleteAdminBook($book);
 
-        return Helper::success([], 'Book deleted successfully');
+        return Helper::success([], 'Book deleted successfully', 200, Helper::language($request));
     }
 }

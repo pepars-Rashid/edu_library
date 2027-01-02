@@ -14,7 +14,6 @@ return new class extends Migration
             $table->foreignId('book_id')->constrained()->restrictOnDelete();
             $table->unsignedInteger('quantity')->default(1);
             $table->decimal('borrow_price', 18, 2);
-            $table->date('due_date')->nullable();
             $table->timestamps();
         });
     }

@@ -1,4 +1,5 @@
 # Edu Library - Admin Books
+# Books use active_quantity (available now) and borrowed_quantity (currently borrowed). No total quantity column.
 
 @baseUrl = http://127.0.0.1:8000/api
 @lang = en
@@ -9,7 +10,6 @@
 @bookId = 1
 @authorId = 1
 @categoryId = 1
-@newBookId = {{bookWrite.response.body.$.book.book_id}}
 
 ### 1. Login as admin
 # @name adminLogin
@@ -23,49 +23,52 @@ Content-Type: application/json
   "password": "{{adminPassword}}"
 }
 
-### 2. Books read - all
+### 2. Books read (admin list)
 GET {{baseUrl}}/books/read
 Accept: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
 
 ### 3. Books read - available only (active_quantity > 0)
 GET {{baseUrl}}/books/read?available_only=1
 Accept: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
 
-### 4. Books read - filter by name / active status
-GET {{baseUrl}}/books/read?search=Alley&is_active=1
+### 4. Books read - search
+GET {{baseUrl}}/books/read?search=Animal
 Accept: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
 
-### 5. Books write - quantity = total copies, active_quantity = borrowable copies -> 201
-# @name bookWrite
+### 5. Books write -> 201
 POST {{baseUrl}}/books/write
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
-  "name_ar": "كتاب تجريبي",
-  "name_en": "Admin Test Book",
-  "description_ar": "وصف تجريبي",
-  "description_en": "Test description",
-  "price": 25.5,
+  "name_ar": "كتاب اختبار",
+  "name_en": "Test Book",
+  "description_ar": "وصف عربي للاختبار",
+  "description_en": "English test description",
+  "price": 25.50,
   "author_id": {{authorId}},
   "category_id": {{categoryId}},
-  "quantity": 3,
   "active_quantity": 3,
   "is_active": true
 }
 
-### 6. Books write - omitted quantities default to active_quantity = 1, borrowed_quantity = 0 -> 201
+### 6. Books write - omitted active_quantity defaults to 1
 POST {{baseUrl}}/books/write
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
-  "name_ar": "كتاب افتراضي",
+  "name_ar": "كتاب بكمية افتراضية",
   "name_en": "Book With Default Quantity",
   "description_ar": "وصف",
   "description_en": "Description",
@@ -74,45 +77,38 @@ Authorization: Bearer {{adminToken}}
   "category_id": {{categoryId}}
 }
 
-### 7. Books update - set active_quantity to 0 (quantity stays active + borrowed) -> 200
+### 7. Books update - set active_quantity to 0 (make unavailable) -> 200
 PUT {{baseUrl}}/books/update
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
-  "book_id": {{newBookId}},
+  "book_id": {{bookId}},
   "active_quantity": 0,
   "is_active": true
 }
 
-### 8. Books update - set total quantity -> 200
+### 8. Books update - restore active_quantity -> 200
 PUT {{baseUrl}}/books/update
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
-  "book_id": {{newBookId}},
-  "quantity": 5
+  "book_id": {{bookId}},
+  "active_quantity": 5
 }
 
-### 9. Books delete - book with borrowing history -> 409
+### 9. Books delete -> 200 (or 409 if book has borrowing history)
 POST {{baseUrl}}/books/delete
 Accept: application/json
-Content-Type: application/json
+Accept-Language: {{lang}}
 Authorization: Bearer {{adminToken}}
+Content-Type: application/json
 
 {
   "book_id": {{bookId}}
-}
-
-### 10. Books delete - book without borrowing history -> 200
-POST {{baseUrl}}/books/delete
-Accept: application/json
-Content-Type: application/json
-Authorization: Bearer {{adminToken}}
-
-{
-  "book_id": {{newBookId}}
 }

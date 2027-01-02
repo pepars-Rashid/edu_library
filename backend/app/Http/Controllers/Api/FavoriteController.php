@@ -14,12 +14,11 @@ class FavoriteController extends Controller
     {
         $userId = Helper::userId($request);
         $language = Helper::language($request);
-        $favorites = (new FavoriteService())->getFavorites($userId, $language);
+        $favorites = (new FavoriteService)->getFavorites($userId, $language);
 
         return Helper::success([
-            'language' => $language,
             'favorites' => $favorites,
-        ]);
+        ], null, 200, $language);
     }
 
     public function add(Request $request): JsonResponse
@@ -29,9 +28,9 @@ class FavoriteController extends Controller
         ]);
 
         $userId = Helper::userId($request);
-        (new FavoriteService())->addFavorite($userId, (int) $validated['book_id']);
+        (new FavoriteService)->addFavorite($userId, (int) $validated['book_id']);
 
-        return Helper::success([], 'Book added to favorites');
+        return Helper::success([], 'Book added to favorites', 200, Helper::language($request));
     }
 
     public function remove(Request $request): JsonResponse
@@ -41,8 +40,8 @@ class FavoriteController extends Controller
         ]);
 
         $userId = Helper::userId($request);
-        (new FavoriteService())->removeFavorite($userId, (int) $validated['book_id']);
+        (new FavoriteService)->removeFavorite($userId, (int) $validated['book_id']);
 
-        return Helper::success([], 'Book removed from favorites');
+        return Helper::success([], 'Book removed from favorites', 200, Helper::language($request));
     }
 }

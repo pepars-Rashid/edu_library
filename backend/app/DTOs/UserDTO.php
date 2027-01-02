@@ -12,18 +12,20 @@ class UserDTO
         public string $name,
         public string $phone,
         public int $role,
+        public string $roleName,
         public ?float $deposit
     ) {}
 
     public static function fromModel(User $user): self
     {
-        $role = $user->role instanceof UserRole ? $user->role->value : (int) $user->role;
+        $role = $user->role instanceof UserRole ? $user->role : UserRole::from((int) $user->role);
 
         return new self(
             (int) $user->id,
             (string) $user->name,
             (string) $user->phone,
-            $role,
+            $role->value,
+            strtolower($role->name),
             $user->deposit !== null ? (float) $user->deposit : null
         );
     }
@@ -35,6 +37,7 @@ class UserDTO
             'name' => $this->name,
             'phone' => $this->phone,
             'role' => $this->role,
+            'role_name' => $this->roleName,
             'deposit' => $this->deposit,
         ];
     }

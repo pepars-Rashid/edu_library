@@ -10,20 +10,42 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('books', function (Blueprint $table) {
-            $table->unsignedInteger('active_quantity')->default(0)->after('quantity');
-            $table->unsignedInteger('borrowed_quantity')->default(0)->after('active_quantity');
+            if (! Schema::hasColumn('books', 'active_quantity')) {
+                $table->unsignedInteger('active_quantity')->default(0)->after('price');
+            }
+            if (! Schema::hasColumn('books', 'borrowed_quantity')) {
+                $table->unsignedInteger('borrowed_quantity')->default(0)->after('active_quantity');
+            }
         });
 
-        DB::table('books')->update([
-            'active_quantity' => DB::raw('quantity'),
-            'borrowed_quantity' => 0,
-        ]);
+        if (Schema::hasColumn('books', 'quantity')) {
+            DB::table('books')->where('active_quantity', 0)->where('borrowed_quantity', 0)->update([
+                'active_quantity' => DB::raw('quantity'),
+            ]);
+
+            Schema::table('books', function (Blueprint $table) {
+                $table->dropColumn('quantity');
+            });
+        }
     }
 
     public function down(): void
     {
         Schema::table('books', function (Blueprint $table) {
-            $table->dropColumn(['active_quantity', 'borrowed_quantity']);
+            if (! Schema::hasColumn('books', 'quantity')) {
+                $table->unsignedInteger('quantity')->default(0)->after('price');
+            }
+        });
+
+        DB::table('books')->update([
+            'quantity' => DB::raw('active_quantity + borrowed_quantity'),
+        ]);
+
+        Schema::table('books', function (Blueprint $table) {
+            $columns = array_values(array_filter(['active_quantity', 'borrowed_quantity'], fn ($column) => Schema::hasColumn('books', $column)));
+            if ($columns !== []) {
+                $table->dropColumn($columns);
+            }
         });
     }
 };

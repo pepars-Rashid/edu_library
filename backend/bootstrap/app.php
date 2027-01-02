@@ -1,6 +1,8 @@
 <?php
 
 use App\Exceptions\ApiException;
+use App\Http\Middleware\EnsureAdmin;
+use App\Support\Helper;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Application;
@@ -22,7 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn () => null);
 
         $middleware->alias([
-            'admin' => \App\Http\Middleware\EnsureAdmin::class,
+            'admin' => EnsureAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
@@ -31,47 +33,31 @@ return Application::configure(basePath: dirname(__DIR__))
         );
 
         $exceptions->render(function (AuthenticationException $e, Request $request) {
-            if (!$request->is('api/*') && !$request->expectsJson()) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthenticated',
-            ], 401, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return Helper::error('Unauthenticated', 401, [], Helper::language($request));
         });
 
         $exceptions->render(function (ApiException $e, Request $request) {
-            if (!$request->is('api/*') && !$request->expectsJson()) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
-            $payload = [
-                'success' => false,
-                'message' => $e->getMessage(),
-            ];
-
-            if (!empty($e->errors)) {
-                $payload['errors'] = $e->errors;
-            }
-
-            return response()->json($payload, $e->status, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return Helper::error($e->getMessage(), $e->status, $e->errors, Helper::language($request));
         });
 
         $exceptions->render(function (ValidationException $e, Request $request) {
-            if (!$request->is('api/*') && !$request->expectsJson()) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-                'errors' => $e->errors(),
-            ], 422, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return Helper::error($e->getMessage(), 422, $e->errors(), Helper::language($request));
         });
 
         $exceptions->render(function (QueryException $e, Request $request) {
-            if (!$request->is('api/*') && !$request->expectsJson()) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
@@ -81,22 +67,31 @@ return Application::configure(basePath: dirname(__DIR__))
                 || str_contains($message, 'constraint');
 
             if ($isConstraint) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Database constraint violation',
-                ], 409, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                return Helper::error('Database constraint violation', 409, [], Helper::language($request));
             }
 
             report($e);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Database error',
-            ], 500, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return Helper::error('Database error', 500, [], Helper::language($request));
+        });
+
+        $exceptions->render(function (HttpExceptionInterface $e, Request $request) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
+                return null;
+            }
+
+            $status = $e->getStatusCode();
+            $message = $e->getMessage() !== '' ? $e->getMessage() : (match ($status) {
+                404 => 'Not Found',
+                405 => 'Method Not Allowed',
+                default => 'HTTP error',
+            });
+
+            return Helper::error($message, $status, [], Helper::language($request));
         });
 
         $exceptions->render(function (Throwable $e, Request $request) {
-            if (!$request->is('api/*') && !$request->expectsJson()) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
@@ -109,9 +104,6 @@ return Application::configure(basePath: dirname(__DIR__))
 
             report($e);
 
-            return response()->json([
-                'success' => false,
-                'message' => 'Server error',
-            ], 500, [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return Helper::error('Server error', 500, [], Helper::language($request));
         });
     })->create();

@@ -65,13 +65,13 @@ class OrderService
     {
         $reservedAt = isset($data['reserved_at']) ? Carbon::parse($data['reserved_at']) : now();
         $reservedDate = $reservedAt->copy()->startOfDay();
-        $rootDueDate = isset($data['due_date'])
+        $dueDate = isset($data['due_date'])
             ? Carbon::parse($data['due_date'])->startOfDay()
             : $reservedDate->copy()->addDays(14);
 
-        $this->assertNotBefore($rootDueDate, $reservedDate, 'due_date', 'due_date must not be before reserved_at date');
+        $this->assertNotBefore($dueDate, $reservedDate, 'due_date', 'due_date must not be before reserved_at date');
 
-        $orderId = DB::transaction(function () use ($userId, $data, $reservedAt, $reservedDate, $rootDueDate, $language) {
+        $orderId = DB::transaction(function () use ($userId, $data, $reservedAt, $dueDate, $language) {
             $items = $this->normalizeItems($data['items'] ?? []);
             $user = $this->lockUser($userId);
 
@@ -88,20 +88,14 @@ class OrderService
 
             foreach ($items as $item) {
                 $book = $books->get($item['book_id']);
-                $dueDate = $this->resolveDueDate($reservedDate, $rootDueDate, $item['due_date']);
-                $this->assertNotBefore(
-                    $dueDate,
-                    $reservedDate,
-                    'items.'.$item['index'].'.due_date',
-                    'due_date must not be before reserved_at date'
-                );
-                $priceCents = Helper::toCents($book->price);
+                $quantity = $item['quantity'];
+                $priceCents = Helper::toCents($book->price) * $quantity;
                 $totalCents += $priceCents;
 
                 $preparedItems[] = [
                     'book_id' => $item['book_id'],
-                    'borrow_price' => Helper::fromCents($priceCents),
-                    'due_date' => $dueDate,
+                    'quantity' => $quantity,
+                    'borrow_price' => Helper::fromCents(Helper::toCents($book->price)),
                 ];
             }
 
@@ -109,15 +103,13 @@ class OrderService
             $this->chargeDeposit($user, $totalCents);
 
             foreach ($preparedItems as $prepared) {
-                $this->reserveBook($books->get($prepared['book_id']));
+                $this->reserveBook($books->get($prepared['book_id']), $prepared['quantity']);
             }
-
-            $latestDueDate = $this->latestDueDate($preparedItems) ?? $rootDueDate;
 
             $order = BorrowOrder::create([
                 'user_id' => $userId,
                 'status' => BorrowOrderStatus::Preparing,
-                'due_date' => $latestDueDate->toDateString(),
+                'due_date' => $dueDate->toDateString(),
                 'is_paid' => true,
                 'reserved_at' => $reservedAt,
                 'picked_up_at' => null,
@@ -127,9 +119,8 @@ class OrderService
                 BorrowingItem::create([
                     'borrow_order_id' => $order->id,
                     'book_id' => $prepared['book_id'],
+                    'quantity' => $prepared['quantity'],
                     'borrow_price' => $prepared['borrow_price'],
-                    'due_date' => $prepared['due_date']->toDateString(),
-                    'is_returned' => false,
                 ]);
             }
 
@@ -166,10 +157,17 @@ class OrderService
             }
 
             $bookId = (int) ($data['book_id'] ?? 0);
+            $quantity = (int) ($data['quantity'] ?? 1);
 
             if ($bookId < 1) {
                 throw new ApiException('book_id is required', 422, [
                     'book_id' => ['book_id is required'],
+                ]);
+            }
+
+            if ($quantity < 1) {
+                throw new ApiException('quantity must be at least 1', 422, [
+                    'quantity' => ['quantity must be at least 1'],
                 ]);
             }
 
@@ -186,62 +184,32 @@ class OrderService
             }
 
             $books = $this->lockBooks([$bookId]);
-            $this->assertBooksAvailable($books, [['index' => 0, 'book_id' => $bookId]], $language);
-
-            $reservedDate = $order->reserved_at
-                ? $order->reserved_at->copy()->startOfDay()
-                : now()->startOfDay();
-            $itemDueDate = null;
-            if (array_key_exists('due_date', $data) && $data['due_date'] !== null && $data['due_date'] !== '') {
-                $itemDueDate = Carbon::parse($data['due_date'])->startOfDay();
-                $this->assertNotBefore(
-                    $itemDueDate,
-                    $reservedDate,
-                    'due_date',
-                    'due_date must not be before reserved_at date'
-                );
-            }
-            $rootDueDate = $order->due_date ? $order->due_date->copy()->startOfDay() : null;
-            $dueDate = $this->resolveDueDate($reservedDate, $rootDueDate, $itemDueDate);
+            $this->assertBooksAvailable($books, [['index' => 0, 'book_id' => $bookId, 'quantity' => $quantity]], $language);
 
             $book = $books->get($bookId);
-            $costCents = Helper::toCents($book->price);
+            $costCents = Helper::toCents($book->price) * $quantity;
             $this->assertSufficientDeposit($user, $costCents);
             $this->chargeDeposit($user, $costCents);
-            $this->reserveBook($book);
+            $this->reserveBook($book, $quantity);
 
             BorrowingItem::create([
                 'borrow_order_id' => $order->id,
                 'book_id' => $bookId,
-                'borrow_price' => Helper::fromCents($costCents),
-                'due_date' => $dueDate->toDateString(),
-                'is_returned' => false,
+                'quantity' => $quantity,
+                'borrow_price' => Helper::fromCents(Helper::toCents($book->price)),
             ]);
-
-            $latestDueDate = $this->latestDueDate(
-                $order->items()->get()->map(fn (BorrowingItem $item) => [
-                    'due_date' => $item->due_date !== null
-                        ? Carbon::parse($item->due_date)->startOfDay()
-                        : null,
-                ])->all()
-            );
-
-            if ($latestDueDate !== null) {
-                $order->update(['due_date' => $latestDueDate->toDateString()]);
-            }
         });
 
         return OrderDTO::fromModel($this->loadOrder($orderId), $language)->toArray();
     }
 
-    public function returnItems(
+    public function completeOrder(
         int $userId,
         int $orderId,
-        array $data,
         string $language,
         bool $isAdmin = false
     ): array {
-        DB::transaction(function () use ($userId, $orderId, $data, $isAdmin) {
+        DB::transaction(function () use ($userId, $orderId, $isAdmin) {
             $order = BorrowOrder::whereKey($orderId)->lockForUpdate()->first();
 
             if (! $order) {
@@ -252,48 +220,7 @@ class OrderService
                 throw new ApiException('Order does not belong to this user', 403);
             }
 
-            $allItems = $order->items()->get()->keyBy('id');
-            $targetIds = [];
-
-            if (array_key_exists('item_id', $data) && $data['item_id'] !== null) {
-                $targetIds[] = (int) $data['item_id'];
-            }
-
-            if (array_key_exists('item_ids', $data) && is_array($data['item_ids'])) {
-                foreach ($data['item_ids'] as $itemId) {
-                    $targetIds[] = (int) $itemId;
-                }
-            }
-
-            if ($targetIds === []) {
-                $targetItems = $allItems->values()->all();
-            } else {
-                $targetItems = [];
-                foreach (array_unique($targetIds) as $itemId) {
-                    $item = $allItems->get($itemId);
-                    if (! $item) {
-                        throw new ApiException('Order item not found by ID: '.$itemId, 404);
-                    }
-                    $targetItems[] = $item;
-                }
-            }
-
-            $books = $this->lockBooks(array_map(fn (BorrowingItem $item) => (int) $item->book_id, $targetItems));
-
-            foreach ($targetItems as $item) {
-                if ($item->is_returned) {
-                    continue;
-                }
-
-                $book = $books->get((int) $item->book_id);
-                if ($book) {
-                    $this->releaseBook($book);
-                }
-
-                $item->update(['is_returned' => true]);
-            }
-
-            $this->completeOrderIfAllReturned($order);
+            $this->transitionToCompleted($order);
         });
 
         return OrderDTO::fromModel($this->loadOrder($orderId), $language)->toArray();
@@ -358,61 +285,21 @@ class OrderService
             $updates = [];
 
             if ($dueDateProvided) {
-                $rootDueDate = Carbon::parse($data['due_date'])->startOfDay();
-                $this->assertNotBefore($rootDueDate, $reservedDate, 'due_date', 'due_date must not be before reserved_at date');
-                $oldOrderDueDate = $order->due_date?->toDateString();
-
-                foreach ($order->items()->get() as $orderItem) {
-                    $currentDueDate = $orderItem->due_date?->toDateString();
-                    $shouldApply = $currentDueDate === null
-                        || ($oldOrderDueDate !== null && $currentDueDate === $oldOrderDueDate);
-
-                    if ($shouldApply) {
-                        $orderItem->update(['due_date' => $rootDueDate->toDateString()]);
-                    }
-                }
-
-                $latestItemDueDate = $this->latestDueDate(
-                    $order->items()->get()->map(fn (BorrowingItem $item) => [
-                        'due_date' => $item->due_date !== null
-                            ? Carbon::parse($item->due_date)->startOfDay()
-                            : null,
-                    ])->all()
-                );
-
-                $updates['due_date'] = ($latestItemDueDate ?? $rootDueDate)->toDateString();
+                $dueDate = Carbon::parse($data['due_date'])->startOfDay();
+                $this->assertNotBefore($dueDate, $reservedDate, 'due_date', 'due_date must not be before reserved_at date');
+                $updates['due_date'] = $dueDate->toDateString();
             }
 
             if ($isAdmin && $isPaidProvided) {
                 $updates['is_paid'] = filter_var($data['is_paid'], FILTER_VALIDATE_BOOLEAN);
             }
 
-            if ($statusProvided && $requestedStatus !== null) {
-                $newStatus = $requestedStatus;
-
-                if ($newStatus !== $oldStatus) {
-                    if ($oldStatus === BorrowOrderStatus::Preparing && $newStatus === BorrowOrderStatus::Received) {
-                        $updates['status'] = BorrowOrderStatus::Received->value;
-                        if ($order->picked_up_at === null) {
-                            $updates['picked_up_at'] = now();
-                        }
-                    } elseif ($newStatus === BorrowOrderStatus::Completed) {
-                        $items = $order->items()->get();
-                        if ($items->isEmpty() || ! $items->every(fn (BorrowingItem $item) => (bool) $item->is_returned)) {
-                            throw new ApiException('Cannot complete order until all items are returned', 422);
-                        }
-                        $updates['status'] = BorrowOrderStatus::Completed->value;
-                    } else {
-                        throw new ApiException(
-                            'Invalid status transition from '.$oldStatus->name.' to '.$newStatus->name,
-                            400
-                        );
-                    }
-                }
-            }
-
             if (! empty($updates)) {
                 $order->update($updates);
+            }
+
+            if ($statusProvided && $requestedStatus !== null && $requestedStatus !== $oldStatus) {
+                $this->applyStatusTransition($order, $requestedStatus);
             }
         });
 
@@ -450,7 +337,7 @@ class OrderService
     }
 
     /**
-     * @param  array<int, array{index: int|string, book_id: int, due_date: Carbon|null}>  $items
+     * @param  array<int, array{index: int|string, book_id: int, quantity: int}>  $items
      */
     private function assertBooksAvailable(Collection $books, array $items, string $language): void
     {
@@ -463,7 +350,9 @@ class OrderService
         $unavailable = [];
         foreach ($items as $item) {
             $book = $books->get($item['book_id']);
-            if (! $book->is_active || (int) $book->active_quantity < 1) {
+            $requestedQuantity = (int) ($item['quantity'] ?? 1);
+
+            if (! $book->is_active || (int) $book->active_quantity < $requestedQuantity) {
                 $unavailable[$item['index']] = (string) Helper::localized($book, 'name', $language);
             }
         }
@@ -500,43 +389,104 @@ class OrderService
         $user->save();
     }
 
-    private function reserveBook(Book $book): void
+    private function reserveBook(Book $book, int $quantity): void
     {
-        $book->active_quantity = max(0, (int) $book->active_quantity - 1);
-        $book->borrowed_quantity = (int) $book->borrowed_quantity + 1;
-        $book->quantity = (int) $book->active_quantity + (int) $book->borrowed_quantity;
+        $book->active_quantity = max(0, (int) $book->active_quantity - $quantity);
+        $book->borrowed_quantity = (int) $book->borrowed_quantity + $quantity;
         $book->save();
     }
 
-    private function releaseBook(Book $book): void
+    private function releaseBook(Book $book, int $quantity): void
     {
-        $book->active_quantity = (int) $book->active_quantity + 1;
-        $book->borrowed_quantity = max(0, (int) $book->borrowed_quantity - 1);
-        $book->quantity = (int) $book->active_quantity + (int) $book->borrowed_quantity;
+        $releaseQuantity = min($quantity, (int) $book->borrowed_quantity);
+        $book->active_quantity = (int) $book->active_quantity + $releaseQuantity;
+        $book->borrowed_quantity = max(0, (int) $book->borrowed_quantity - $releaseQuantity);
         $book->save();
     }
 
-    private function completeOrderIfAllReturned(BorrowOrder $order): void
+    private function applyStatusTransition(BorrowOrder $order, BorrowOrderStatus $newStatus): void
     {
-        $status = $order->status instanceof BorrowOrderStatus
+        $oldStatus = $order->status instanceof BorrowOrderStatus
             ? $order->status
             : BorrowOrderStatus::from((int) $order->status);
 
-        if ($status === BorrowOrderStatus::Completed) {
+        if ($newStatus === BorrowOrderStatus::Sending) {
+            if ($oldStatus !== BorrowOrderStatus::Preparing) {
+                throw new ApiException(
+                    'Invalid status transition from '.$oldStatus->name.' to '.$newStatus->name,
+                    400
+                );
+            }
+
+            $order->update(['status' => BorrowOrderStatus::Sending->value]);
+
             return;
         }
 
-        $items = $order->items()->get();
+        if ($newStatus === BorrowOrderStatus::Received) {
+            if ($oldStatus !== BorrowOrderStatus::Sending) {
+                throw new ApiException(
+                    'Invalid status transition from '.$oldStatus->name.' to '.$newStatus->name,
+                    400
+                );
+            }
 
-        if ($items->isNotEmpty() && $items->every(fn (BorrowingItem $item) => (bool) $item->is_returned)) {
-            $order->update(['status' => BorrowOrderStatus::Completed->value]);
+            $updates = ['status' => BorrowOrderStatus::Received->value];
+            if ($order->picked_up_at === null) {
+                $updates['picked_up_at'] = now();
+            }
+            $order->update($updates);
+
+            return;
         }
+
+        if ($newStatus === BorrowOrderStatus::Completed) {
+            $this->transitionToCompleted($order, $oldStatus);
+
+            return;
+        }
+
+        throw new ApiException(
+            'Invalid status transition from '.$oldStatus->name.' to '.$newStatus->name,
+            400
+        );
+    }
+
+    private function transitionToCompleted(BorrowOrder $order, ?BorrowOrderStatus $oldStatus = null): void
+    {
+        $oldStatus ??= $order->status instanceof BorrowOrderStatus
+            ? $order->status
+            : BorrowOrderStatus::from((int) $order->status);
+
+        if ($oldStatus === BorrowOrderStatus::Completed) {
+            return;
+        }
+
+        if ($oldStatus !== BorrowOrderStatus::Received) {
+            throw new ApiException(
+                'Invalid status transition from '.$oldStatus->name.' to '.BorrowOrderStatus::Completed->name,
+                400
+            );
+        }
+
+        $items = $order->items()->get();
+        $bookIds = $items->pluck('book_id')->map(fn ($id) => (int) $id)->all();
+        $books = $this->lockBooks($bookIds);
+
+        foreach ($items as $item) {
+            $book = $books->get((int) $item->book_id);
+            if ($book) {
+                $this->releaseBook($book, (int) $item->quantity);
+            }
+        }
+
+        $order->update(['status' => BorrowOrderStatus::Completed->value]);
     }
 
     /**
      * Validate requested items and normalize them.
      *
-     * @return array<int, array{index: int|string, book_id: int, due_date: Carbon|null}>
+     * @return array<int, array{index: int|string, book_id: int, quantity: int}>
      */
     private function normalizeItems(array $items): array
     {
@@ -562,12 +512,6 @@ class OrderService
                 ]);
             }
 
-            if (array_key_exists('quantity', $item) && $item['quantity'] !== null && (int) $item['quantity'] !== 1) {
-                throw new ApiException('Each item represents one borrowed copy; quantity must be 1 or omitted', 422, [
-                    'items.'.$index.'.quantity' => ['Each item represents a single copy'],
-                ]);
-            }
-
             $bookId = (int) $item['book_id'];
 
             if (isset($seenBookIds[$bookId])) {
@@ -577,32 +521,24 @@ class OrderService
             }
             $seenBookIds[$bookId] = true;
 
-            $dueDate = null;
-            if (array_key_exists('due_date', $item) && $item['due_date'] !== null && $item['due_date'] !== '') {
-                $dueDate = Carbon::parse($item['due_date'])->startOfDay();
+            $quantity = 1;
+            if (array_key_exists('quantity', $item) && $item['quantity'] !== null && $item['quantity'] !== '') {
+                if (! is_numeric($item['quantity']) || (int) $item['quantity'] < 1) {
+                    throw new ApiException('quantity must be at least 1', 422, [
+                        'items.'.$index.'.quantity' => ['quantity must be at least 1'],
+                    ]);
+                }
+                $quantity = (int) $item['quantity'];
             }
 
             $normalized[] = [
                 'index' => $index,
                 'book_id' => $bookId,
-                'due_date' => $dueDate,
+                'quantity' => $quantity,
             ];
         }
 
         return $normalized;
-    }
-
-    private function resolveDueDate(Carbon $reservedDate, ?Carbon $rootDueDate, ?Carbon $itemDueDate): Carbon
-    {
-        if ($itemDueDate !== null) {
-            return $itemDueDate;
-        }
-
-        if ($rootDueDate !== null) {
-            return $rootDueDate;
-        }
-
-        return $reservedDate->copy()->addDays(14);
     }
 
     private function lockUser(int $userId): User
@@ -642,23 +578,6 @@ class OrderService
                 $key => [$message],
             ]);
         }
-    }
-
-    /**
-     * @param  array<int, array{due_date: Carbon|null}>  $items
-     */
-    private function latestDueDate(array $items): ?Carbon
-    {
-        $latest = null;
-
-        foreach ($items as $item) {
-            $dueDate = $item['due_date'] ?? null;
-            if ($dueDate instanceof Carbon && ($latest === null || $dueDate->gt($latest))) {
-                $latest = $dueDate;
-            }
-        }
-
-        return $latest;
     }
 
     private function findOrder(int $orderId, int $userId, array $with = [], bool $isAdmin = false): BorrowOrder
