@@ -1,5 +1,6 @@
 <?php
 
+use App\DTOs\UserDTO;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\AuthorController;
 use App\Http\Controllers\Api\BookController;
@@ -7,6 +8,7 @@ use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\FavoriteController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\UserController;
+use App\Support\Helper;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -17,7 +19,11 @@ Route::post('/login', [AuthController::class, 'login']);
 // Authenticated users (any role)
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        $user = $request->user();
+
+        return Helper::success([
+            'user' => UserDTO::fromModel($user)->toArray(),
+        ], null, 200, Helper::language($request));
     });
 
     Route::post('/logout', [AuthController::class, 'logout']);
@@ -67,6 +73,5 @@ Route::middleware(['auth:sanctum', 'admin'])->group(function () {
 
     // Orders
     Route::get('/admin/orders/read', [OrderController::class, 'adminRead']);
-    Route::post('/orders/return', [OrderController::class, 'returnItems']);
-    Route::post('/orders/items/return', [OrderController::class, 'returnItems']);
+    Route::post('/orders/complete', [OrderController::class, 'complete']);
 });

@@ -21,9 +21,8 @@ class OrderController extends Controller
         $orders = (new OrderService)->listOrders($userId, $validated['status'] ?? null, $language);
 
         return Helper::success([
-            'language' => $language,
             'orders' => $orders,
-        ]);
+        ], null, 200, $language);
     }
 
     public function read(Request $request): JsonResponse
@@ -37,9 +36,8 @@ class OrderController extends Controller
         $order = (new OrderService)->getOrder($userId, (int) $validated['order_id'], $language);
 
         return Helper::success([
-            'language' => $language,
             'order' => $order,
-        ]);
+        ], null, 200, $language);
     }
 
     public function add(Request $request): JsonResponse
@@ -51,7 +49,6 @@ class OrderController extends Controller
             'items.*' => ['required', 'array'],
             'items.*.book_id' => ['required', 'integer', 'min:1'],
             'items.*.quantity' => ['nullable', 'integer', 'min:1'],
-            'items.*.due_date' => ['nullable', 'date'],
         ], [
             'items.required' => 'Cannot create an empty order',
             'items.array' => 'Cannot create an empty order',
@@ -64,7 +61,7 @@ class OrderController extends Controller
         $language = Helper::language($request);
         $order = (new OrderService)->createOrder($userId, $validated, $language);
 
-        return Helper::success(['order' => $order], 'Order created successfully', 201);
+        return Helper::success(['order' => $order], 'Order created successfully', 201, $language);
     }
 
     public function addItem(Request $request): JsonResponse
@@ -72,7 +69,7 @@ class OrderController extends Controller
         $validated = $request->validate([
             'order_id' => ['required', 'integer', 'min:1'],
             'book_id' => ['required', 'integer', 'min:1'],
-            'due_date' => ['nullable', 'date'],
+            'quantity' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $userId = Helper::userId($request);
@@ -86,30 +83,26 @@ class OrderController extends Controller
             $isAdmin
         );
 
-        return Helper::success(['order' => $order], 'Item added to order successfully', 201);
+        return Helper::success(['order' => $order], 'Item added to order successfully', 201, $language);
     }
 
-    public function returnItems(Request $request): JsonResponse
+    public function complete(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'order_id' => ['required', 'integer', 'min:1'],
-            'item_id' => ['nullable', 'integer', 'min:1'],
-            'item_ids' => ['nullable', 'array', 'min:1'],
-            'item_ids.*' => ['required', 'integer', 'min:1'],
         ]);
 
         $userId = Helper::userId($request);
         $language = Helper::language($request);
         $isAdmin = Helper::isAdmin($request);
-        $order = (new OrderService)->returnItems(
+        $order = (new OrderService)->completeOrder(
             $userId,
             (int) $validated['order_id'],
-            $validated,
             $language,
             $isAdmin
         );
 
-        return Helper::success(['order' => $order], 'Items returned successfully');
+        return Helper::success(['order' => $order], 'Order returned and completed successfully', 200, $language);
     }
 
     public function update(Request $request): JsonResponse
@@ -129,7 +122,7 @@ class OrderController extends Controller
         $isAdmin = Helper::isAdmin($request);
         $order = (new OrderService)->updateOrder($userId, $validated, $language, $isAdmin);
 
-        return Helper::success(['order' => $order], 'Order updated successfully');
+        return Helper::success(['order' => $order], 'Order updated successfully', 200, $language);
     }
 
     public function adminRead(Request $request): JsonResponse
@@ -151,17 +144,15 @@ class OrderController extends Controller
             );
 
             return Helper::success([
-                'language' => $language,
                 'order' => $order,
-            ]);
+            ], null, 200, $language);
         }
 
         $status = $service->parseStatusFilter($validated['status'] ?? null);
         $orders = $service->listAllOrders($status, $language);
 
         return Helper::success([
-            'language' => $language,
             'orders' => $orders,
-        ]);
+        ], null, 200, $language);
     }
 }

@@ -1,6 +1,6 @@
 # Edu Library - Borrow Orders (User)
-# Each item is 1 borrowed copy. Order cost is deducted from the user's deposit on acceptance.
-# Recharge the user's deposit first via admin-users.http.
+# Multi-copy borrowing is supported via items[].quantity.
+# Order cost is deducted from the user's deposit on acceptance.
 
 @baseUrl = http://127.0.0.1:8000/api
 @lang = en
@@ -41,8 +41,7 @@ Content-Type: application/json
   "password": "{{adminPassword}}"
 }
 
-### 3. Create order -> 201 (Preparing, deposit deducted, active_quantity--, borrowed_quantity++)
-# Each item = 1 copy; each item can have its own due_date.
+### 3. Create order -> 201 (Preparing, deposit deducted, quantities reserved)
 # @name createOrder
 POST {{baseUrl}}/orders/add
 Accept: application/json
@@ -53,12 +52,12 @@ Content-Type: application/json
 {
   "due_date": "2027-01-15",
   "items": [
-    { "book_id": {{bookId}}, "due_date": "2027-01-20" },
-    { "book_id": {{secondBookId}} }
+    { "book_id": {{bookId}}, "quantity": 2 },
+    { "book_id": {{secondBookId}}, "quantity": 1 }
   ]
 }
 
-### 4. Create order - any unavailable book rejects the entire order with its name -> 409
+### 4. Create order - unavailable quantity rejects entire order -> 409
 POST {{baseUrl}}/orders/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -67,12 +66,12 @@ Content-Type: application/json
 
 {
   "items": [
-    { "book_id": {{bookId}} },
-    { "book_id": {{unavailableBookId}} }
+    { "book_id": {{bookId}}, "quantity": 999 },
+    { "book_id": {{secondBookId}}, "quantity": 1 }
   ]
 }
 
-### 5. Create order - insufficient deposit rejects the entire order -> 422
+### 5. Create order - insufficient deposit rejects entire order -> 422
 POST {{baseUrl}}/orders/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -81,13 +80,13 @@ Content-Type: application/json
 
 {
   "items": [
-    { "book_id": {{bookId}} },
-    { "book_id": {{secondBookId}} },
-    { "book_id": {{thirdBookId}} }
+    { "book_id": {{bookId}}, "quantity": 1 },
+    { "book_id": {{secondBookId}}, "quantity": 1 },
+    { "book_id": {{thirdBookId}}, "quantity": 1 }
   ]
 }
 
-### 6. Create order - duplicate book in the same order -> 422
+### 6. Create order - duplicate book in same order -> 422
 POST {{baseUrl}}/orders/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -96,43 +95,30 @@ Content-Type: application/json
 
 {
   "items": [
-    { "book_id": {{bookId}} },
-    { "book_id": {{bookId}} }
+    { "book_id": {{bookId}}, "quantity": 1 },
+    { "book_id": {{bookId}}, "quantity": 1 }
   ]
 }
 
-### 7. Create order - quantity > 1 is rejected (1 copy per item) -> 422
-POST {{baseUrl}}/orders/add
-Accept: application/json
-Accept-Language: {{lang}}
-Authorization: Bearer {{token}}
-Content-Type: application/json
-
-{
-  "items": [
-    { "book_id": {{bookId}}, "quantity": 2 }
-  ]
-}
-
-### 8. List my orders
+### 7. List my orders
 GET {{baseUrl}}/orders
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 9. List my orders - filter by status (1=Preparing, 2=Received, 3=Completed)
+### 8. List my orders - filter by status (1=Preparing,2=Sending,3=Received,4=Completed)
 GET {{baseUrl}}/orders?status=preparing
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 10. Read my order (items include is_returned and due_date)
+### 9. Read my order
 GET {{baseUrl}}/orders/read?order_id={{createdOrderId}}
 Accept: application/json
 Accept-Language: {{lang}}
 Authorization: Bearer {{token}}
 
-### 11. Add item while Preparing -> 201 (pay from deposit, update quantities)
+### 10. Add item while Preparing -> 201 (pay from deposit, reserve quantity)
 POST {{baseUrl}}/orders/items/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -142,10 +128,10 @@ Content-Type: application/json
 {
   "order_id": {{createdOrderId}},
   "book_id": {{thirdBookId}},
-  "due_date": "2027-01-25"
+  "quantity": 1
 }
 
-### 12. Add item - duplicate book already in the order -> 409
+### 11. Add item - duplicate book already in order -> 409
 POST {{baseUrl}}/orders/items/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -154,10 +140,11 @@ Content-Type: application/json
 
 {
   "order_id": {{createdOrderId}},
-  "book_id": {{bookId}}
+  "book_id": {{bookId}},
+  "quantity": 1
 }
 
-### 13. Add item - unavailable book returns book name -> 409
+### 12. Add item - unavailable book/quantity -> 409
 POST {{baseUrl}}/orders/items/add
 Accept: application/json
 Accept-Language: {{lang}}
@@ -166,10 +153,11 @@ Content-Type: application/json
 
 {
   "order_id": {{createdOrderId}},
-  "book_id": {{unavailableBookId}}
+  "book_id": {{unavailableBookId}},
+  "quantity": 1
 }
 
-### 14. Modify/delete items via update is prohibited -> 422 (no deletion or cancellation)
+### 13. Modify/delete items via update is prohibited -> 422
 PUT {{baseUrl}}/orders/update
 Accept: application/json
 Accept-Language: {{lang}}
@@ -181,7 +169,7 @@ Content-Type: application/json
   "items": []
 }
 
-### 15. Update root due_date while Preparing -> 200
+### 14. Update root due_date while Preparing -> 200
 PUT {{baseUrl}}/orders/update
 Accept: application/json
 Accept-Language: {{lang}}
@@ -193,7 +181,7 @@ Content-Type: application/json
   "due_date": "2027-01-28"
 }
 
-### 16. Regular user cannot change status -> 403
+### 15. Regular user cannot change status -> 403
 PUT {{baseUrl}}/orders/update
 Accept: application/json
 Accept-Language: {{lang}}

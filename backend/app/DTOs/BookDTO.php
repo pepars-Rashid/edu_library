@@ -14,37 +14,29 @@ class BookDTO
         public string $name,
         public ?string $description,
         public float $price,
-        public int $quantity,
         public int $activeQuantity,
         public int $borrowedQuantity,
         public bool $isActive,
-        public ?CategoryDTO $category,
+        public string $categoryName,
+        public ?CategoryDTO $category = null,
         public ?AuthorDTO $author = null
     ) {}
 
     public static function fromModel(Book $book, string $language, bool $includeAuthor = false): self
     {
-        $category = $book->category
-            ? CategoryDTO::fromModel($book->category, $language)
-            : null;
-
-        $author = $includeAuthor && $book->author
-            ? AuthorDTO::fromModel($book->author, $language)
-            : null;
-
         return new self(
             (int) $book->id,
             (int) $book->author_id,
             (int) $book->category_id,
-            (string) Helper::localized($book, 'name', $language),
+            (string) (Helper::localized($book, 'name', $language) ?? ''),
             Helper::localized($book, 'description', $language),
             (float) $book->price,
-            (int) $book->quantity,
             (int) $book->active_quantity,
             (int) $book->borrowed_quantity,
             (bool) $book->is_active,
-            $category,
-            $author
+            (string) ($book->category ? Helper::localized($book->category, 'name', $language) : ''),
+            $book->category ? CategoryDTO::fromModel($book->category, $language) : null,
+            $includeAuthor && $book->author ? AuthorDTO::fromModel($book->author, $language) : null
         );
     }
 
@@ -57,10 +49,10 @@ class BookDTO
             'name' => $this->name,
             'description' => $this->description,
             'price' => $this->price,
-            'quantity' => $this->quantity,
             'active_quantity' => $this->activeQuantity,
             'borrowed_quantity' => $this->borrowedQuantity,
             'is_active' => $this->isActive,
+            'category_name' => $this->categoryName,
             'category' => $this->category?->toArray(),
         ];
 

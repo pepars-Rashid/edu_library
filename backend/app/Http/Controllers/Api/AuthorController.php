@@ -14,22 +14,19 @@ class AuthorController extends Controller
     public function read(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'locale' => ['nullable', 'string'],
             'search' => ['nullable', 'string'],
         ]);
 
-        $locale = $validated['locale'] ?? 'en';
         $language = Helper::language($request);
 
-        $authors = (new AuthorService())->listAuthors(
-            $locale,
+        $authors = (new AuthorService)->listAuthors(
+            $language,
             $validated['search'] ?? null
         );
 
         return Helper::success([
-            'language' => $language,
             'authors' => $authors,
-        ]);
+        ], null, 200, $language);
     }
 
     public function write(Request $request): JsonResponse
@@ -41,7 +38,7 @@ class AuthorController extends Controller
             'bio_en' => ['required', 'string', 'max:1000'],
         ]);
 
-        $author = (new AuthorService())->createAuthor($validated);
+        $author = (new AuthorService)->createAuthor($validated);
 
         return Helper::success([
             'author' => [
@@ -51,7 +48,7 @@ class AuthorController extends Controller
                 'bio_ar' => $author->bio_ar,
                 'bio_en' => $author->bio_en,
             ],
-        ], 'Author created successfully', 201);
+        ], 'Author created successfully', 201, Helper::language($request));
     }
 
     public function update(Request $request): JsonResponse
@@ -65,7 +62,7 @@ class AuthorController extends Controller
         ]);
 
         $author = Author::findOrFail($validated['author_id']);
-        $author = (new AuthorService())->updateAuthor($author, $validated);
+        $author = (new AuthorService)->updateAuthor($author, $validated);
 
         return Helper::success([
             'author' => [
@@ -75,7 +72,7 @@ class AuthorController extends Controller
                 'bio_ar' => $author->bio_ar,
                 'bio_en' => $author->bio_en,
             ],
-        ], 'Author updated successfully');
+        ], 'Author updated successfully', 200, Helper::language($request));
     }
 
     public function delete(Request $request): JsonResponse
@@ -85,8 +82,8 @@ class AuthorController extends Controller
         ]);
 
         $author = Author::findOrFail($validated['author_id']);
-        (new AuthorService())->deleteAuthor($author);
+        (new AuthorService)->deleteAuthor($author);
 
-        return Helper::success([], 'Author deleted successfully');
+        return Helper::success([], 'Author deleted successfully', 200, Helper::language($request));
     }
 }

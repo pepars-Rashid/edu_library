@@ -2,7 +2,7 @@
 
 namespace App\Services;
 
-use App\Enums\UserRole;
+use App\DTOs\UserDTO;
 use App\Exceptions\ApiException;
 use App\Models\User;
 use App\Support\Helper;
@@ -37,16 +37,10 @@ class UserService
             $user->deposit = Helper::fromCents($newDepositCents);
             $user->save();
 
-            $role = $user->role instanceof UserRole ? $user->role->value : (int) $user->role;
+            $payload = UserDTO::fromModel($user)->toArray();
+            $payload['added_amount'] = Helper::fromCents($amountCents);
 
-            return [
-                'user_id' => (int) $user->id,
-                'name' => (string) $user->name,
-                'phone' => (string) $user->phone,
-                'role' => $role,
-                'deposit' => (float) $user->deposit,
-                'added_amount' => Helper::fromCents($amountCents),
-            ];
+            return $payload;
         });
     }
 }

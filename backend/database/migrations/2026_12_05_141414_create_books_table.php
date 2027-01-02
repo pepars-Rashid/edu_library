@@ -17,7 +17,8 @@ return new class extends Migration
             $table->string('description_ar', 1000);
             $table->string('description_en', 1000);
             $table->decimal('price', 18, 2);
-            $table->unsignedInteger('quantity')->default(1);
+            $table->unsignedInteger('active_quantity')->default(0);
+            $table->unsignedInteger('borrowed_quantity')->default(0);
             $table->boolean('is_active')->default(true);
             $table->timestamps();
         });

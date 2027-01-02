@@ -18,7 +18,6 @@ use Illuminate\Support\Carbon;
  * @property string $description_ar
  * @property string $description_en
  * @property string $price
- * @property int $quantity
  * @property int $active_quantity
  * @property int $borrowed_quantity
  * @property bool $is_active
@@ -39,7 +38,6 @@ class Book extends Model
         'description_ar',
         'description_en',
         'price',
-        'quantity',
         'active_quantity',
         'borrowed_quantity',
         'is_active',
@@ -47,7 +45,6 @@ class Book extends Model
 
     protected $casts = [
         'price' => 'decimal:2',
-        'quantity' => 'integer',
         'active_quantity' => 'integer',
         'borrowed_quantity' => 'integer',
         'is_active' => 'boolean',

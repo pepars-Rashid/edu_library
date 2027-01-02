@@ -12,7 +12,7 @@ class EnsureAdmin
     public function handle(Request $request, Closure $next): Response
     {
         if (! $request->user()?->isAdmin()) {
-            return Helper::error('Forbidden: Admin access required', 403);
+            return Helper::error('Forbidden: Admin access required', 403, [], Helper::language($request));
         }
 
         return $next($request);

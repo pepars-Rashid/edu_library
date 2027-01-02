@@ -18,9 +18,9 @@ class AuthController extends Controller
             'password' => ['required', 'string', 'min:6'],
         ], Helper::phoneMessages());
 
-        $result = (new AuthService())->signup($validated);
+        $result = (new AuthService)->signup($validated);
 
-        return Helper::success($result, 'Account created successfully', 201);
+        return Helper::success($result, 'Account created successfully', 201, Helper::language($request));
     }
 
     public function login(Request $request): JsonResponse
@@ -30,15 +30,15 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ], Helper::phoneMessages());
 
-        $result = (new AuthService())->login($validated);
+        $result = (new AuthService)->login($validated);
 
-        return Helper::success($result, 'Logged in successfully');
+        return Helper::success($result, 'Logged in successfully', 200, Helper::language($request));
     }
 
     public function logout(Request $request): JsonResponse
     {
-        (new AuthService())->logout($request->user());
+        (new AuthService)->logout($request->user());
 
-        return Helper::success([], 'Logged out successfully');
+        return Helper::success([], 'Logged out successfully', 200, Helper::language($request));
     }
 }

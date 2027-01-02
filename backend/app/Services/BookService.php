@@ -103,15 +103,9 @@ class BookService
 
     public function createAdminBook(array $data): array
     {
-        $quantityProvided = array_key_exists('quantity', $data) && $data['quantity'] !== null;
-        $activeProvided = array_key_exists('active_quantity', $data) && $data['active_quantity'] !== null;
-
-        $activeQuantity = $activeProvided
+        $activeQuantity = array_key_exists('active_quantity', $data) && $data['active_quantity'] !== null
             ? (int) $data['active_quantity']
-            : ($quantityProvided ? (int) $data['quantity'] : 1);
-        $totalQuantity = $quantityProvided
-            ? max((int) $data['quantity'], $activeQuantity)
-            : $activeQuantity;
+            : 1;
 
         $book = Book::create([
             'author_id' => $data['author_id'],
@@ -121,7 +115,6 @@ class BookService
             'description_ar' => $data['description_ar'],
             'description_en' => $data['description_en'],
             'price' => $data['price'],
-            'quantity' => $totalQuantity,
             'active_quantity' => $activeQuantity,
             'borrowed_quantity' => 0,
             'is_active' => array_key_exists('is_active', $data) && $data['is_active'] !== null
@@ -134,18 +127,9 @@ class BookService
 
     public function updateAdminBook(Book $book, array $data): array
     {
-        $borrowedQuantity = (int) $book->borrowed_quantity;
-
-        if (array_key_exists('active_quantity', $data) && $data['active_quantity'] !== null) {
-            $activeQuantity = (int) $data['active_quantity'];
-            $totalQuantity = $activeQuantity + $borrowedQuantity;
-        } elseif (array_key_exists('quantity', $data) && $data['quantity'] !== null) {
-            $totalQuantity = max((int) $data['quantity'], $borrowedQuantity);
-            $activeQuantity = $totalQuantity - $borrowedQuantity;
-        } else {
-            $activeQuantity = (int) $book->active_quantity;
-            $totalQuantity = $activeQuantity + $borrowedQuantity;
-        }
+        $activeQuantity = array_key_exists('active_quantity', $data) && $data['active_quantity'] !== null
+            ? (int) $data['active_quantity']
+            : (int) $book->active_quantity;
 
         $book->update([
             'name_ar' => $data['name_ar'] ?? $book->name_ar,
@@ -155,9 +139,8 @@ class BookService
             'price' => $data['price'] ?? $book->price,
             'author_id' => $data['author_id'] ?? $book->author_id,
             'category_id' => $data['category_id'] ?? $book->category_id,
-            'quantity' => $totalQuantity,
             'active_quantity' => $activeQuantity,
-            'borrowed_quantity' => $borrowedQuantity,
+            'borrowed_quantity' => (int) $book->borrowed_quantity,
             'is_active' => array_key_exists('is_active', $data) && $data['is_active'] !== null
                 ? filter_var($data['is_active'], FILTER_VALIDATE_BOOLEAN)
                 : $book->is_active,
@@ -200,7 +183,6 @@ class BookService
             'description_ar' => $book->description_ar,
             'description_en' => $book->description_en,
             'price' => (float) $book->price,
-            'quantity' => (int) $book->quantity,
             'active_quantity' => (int) $book->active_quantity,
             'borrowed_quantity' => (int) $book->borrowed_quantity,
             'is_active' => (bool) $book->is_active,

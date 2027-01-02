@@ -21,33 +21,29 @@ class CategoryController extends Controller
 
         $language = Helper::language($request);
         $search = $validated['search'] ?? $validated['name'] ?? $validated['query'] ?? null;
-        $categories = (new CategoryService())->getAllCategories($language, $search);
+        $categories = (new CategoryService)->getAllCategories($language, $search);
 
         return Helper::success([
-            'language' => $language,
             'categories' => $categories,
-        ]);
+        ], null, 200, $language);
     }
 
     public function read(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'locale' => ['nullable', 'string'],
             'search' => ['nullable', 'string'],
         ]);
 
-        $locale = $validated['locale'] ?? 'en';
         $language = Helper::language($request);
 
-        $categories = (new CategoryService())->listAdminCategories(
+        $categories = (new CategoryService)->listAdminCategories(
             $validated['search'] ?? null,
-            $locale
+            $language
         );
 
         return Helper::success([
-            'language' => $language,
             'categories' => $categories,
-        ]);
+        ], null, 200, $language);
     }
 
     public function write(Request $request): JsonResponse
@@ -58,7 +54,7 @@ class CategoryController extends Controller
             'is_active' => ['nullable', 'boolean'],
         ]);
 
-        $category = (new CategoryService())->createCategory($validated);
+        $category = (new CategoryService)->createCategory($validated);
 
         return Helper::success([
             'category' => [
@@ -67,7 +63,7 @@ class CategoryController extends Controller
                 'name_en' => $category->name_en,
                 'is_active' => (bool) $category->is_active,
             ],
-        ], 'Category created successfully', 201);
+        ], 'Category created successfully', 201, Helper::language($request));
     }
 
     public function update(Request $request): JsonResponse
@@ -80,7 +76,7 @@ class CategoryController extends Controller
         ]);
 
         $category = Category::findOrFail($validated['category_id']);
-        $category = (new CategoryService())->updateCategory($category, $validated);
+        $category = (new CategoryService)->updateCategory($category, $validated);
 
         return Helper::success([
             'category' => [
@@ -89,7 +85,7 @@ class CategoryController extends Controller
                 'name_en' => $category->name_en,
                 'is_active' => (bool) $category->is_active,
             ],
-        ], 'Category updated successfully');
+        ], 'Category updated successfully', 200, Helper::language($request));
     }
 
     public function delete(Request $request): JsonResponse
@@ -99,8 +95,8 @@ class CategoryController extends Controller
         ]);
 
         $category = Category::findOrFail($validated['category_id']);
-        (new CategoryService())->deleteCategory($category);
+        (new CategoryService)->deleteCategory($category);
 
-        return Helper::success([], 'Category deleted successfully');
+        return Helper::success([], 'Category deleted successfully', 200, Helper::language($request));
     }
 }
